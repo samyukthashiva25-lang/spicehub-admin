@@ -1,14 +1,14 @@
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, TitleCasePipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { UserService } from '../../services/user'; 
 import { User } from '../../models/user.model';
-import { NotificationService } from '../../services/notification.service'; // ✅ Injected for dynamic snackbars
+import { NotificationService } from '../../services/notification.service';
 
 @Component({
   selector: 'app-user-management',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DecimalPipe],
   templateUrl: './user-management.html',
   styleUrls: ['./user-management.scss']
 })
@@ -21,10 +21,13 @@ export class UserManagement implements OnInit {
   isLightboxOpen: boolean = false;
   lightboxTargetUser: any = null;
   
+  // Accordion state to toggle historical nested orders matrix view seen in structural wireframes
+  isOrdersAccordionOpen: boolean = true; 
+  
   isFilterDrawerOpen: boolean = false;
   isCreditLimitModalOpen: boolean = false;
   creditLimitTargetUser: any = null;
-  promptCreditLimit: number = 10000; // Default baseline handle index position
+  promptCreditLimit: number = 10000; 
   isCreditLimitSubmitting: boolean = false;
 
   filterState = {
@@ -33,19 +36,15 @@ export class UserManagement implements OnInit {
     taxType: 'ALL'
   };
 
-  // Master storage backups to retain data rows safely during filter operations
   masterUsersList: User[] = [];
   masterApprovalsList: User[] = [];
 
-  // Filtered dataset arrays matching active criteria filters
   usersList: User[] = [];
   approvalsList: User[] = [];
   
-  // ✅ Paginated View Slices to be bound to your template HTML loops
   paginatedUsersList: User[] = [];
   paginatedApprovalsList: User[] = [];
 
-  // ✅ Independent Pagination Configuration States (Defaulted to 25 items per row)
   userCurrentPage: number = 1;
   userPageSize: number = 25;
   userTotalPages: number = 1;
@@ -59,7 +58,7 @@ export class UserManagement implements OnInit {
   constructor(
     private userService: UserService,
     private cdr: ChangeDetectorRef,
-    private notify: NotificationService // ✅ Injected Service Injection
+    private notify: NotificationService 
   ) {}
 
   ngOnInit(): void {
@@ -84,7 +83,7 @@ export class UserManagement implements OnInit {
 
     this.applyFilterMapping();
     this.toggleFilterDrawer(false);
-    this.notify.info('Search filters have been reset.'); // ✅ Info Snackbar
+    this.notify.info('Search filters have been reset.');
   }
 
   applyFilters(): void {
@@ -92,12 +91,13 @@ export class UserManagement implements OnInit {
     this.approvalCurrentPage = 1;
     this.applyFilterMapping();
     this.toggleFilterDrawer(false);
-    this.notify.success('Filters applied successfully.'); // ✅ Success Snackbar
+    this.notify.success('Filters applied successfully.');
   }
 
   openViewDetailsModal(user: User): void {
     this.selectedUser = { ...user };
     this.isDetailsModalOpen = true;
+    this.isOrdersAccordionOpen = true; // Auto-expand when details pane slides open
     this.cdr.markForCheck(); 
   }
 
@@ -107,9 +107,15 @@ export class UserManagement implements OnInit {
     this.cdr.markForCheck();
   }
 
+  // Toggle order accordion items inline cleanly as rendered in Screenshot 2026-07-05 at 12.44.38 PM.jpg
+  toggleOrdersAccordion(): void {
+    this.isOrdersAccordionOpen = !this.isOrdersAccordionOpen;
+    this.cdr.markForCheck();
+  }
+
   openImagePreviewLightbox(userRecord: any): void {
     if (!userRecord || !userRecord.image) {
-      this.notify.warning('No shop board document photo attachment linked with this signup registration.'); // ✅ Warning Snackbar replacement
+      this.notify.warning('No shop board document photo attachment linked with this signup registration.');
       return;
     }
     this.lightboxTargetUser = userRecord;
@@ -137,7 +143,7 @@ export class UserManagement implements OnInit {
         this.applyFilterMapping();
       },
       error: (err: unknown) => {
-        this.notify.error('Failed to sync user records from the database cluster.'); // ✅ Error Snackbar replacement
+        this.notify.error('Failed to sync user records from the database cluster.');
         this.masterUsersList = [];
         this.masterApprovalsList = [];
         this.usersList = [];
@@ -304,7 +310,7 @@ export class UserManagement implements OnInit {
             this.newUser.image = compressedBase64;
             
             this.cdr.detectChanges();
-            this.notify.info('Shop board image safely downscaled and prepared.'); // ✅ Info Snackbar replacement
+            this.notify.info('Shop board image safely downscaled and prepared.');
           }
         };
       };
@@ -313,84 +319,68 @@ export class UserManagement implements OnInit {
   }
 
   submitUserForm(): void {
-  // 1. Structural Mandatory Field Valdiation Gates
-  if (!this.newUser.shopname?.trim()) {
-    this.notify.warning('Shop Name is required to register a profile.');
-    return;
-  }
-  
-  if (!this.newUser.ownername?.trim()) {
-    this.notify.warning('Owner Name is a required field.');
-    return;
-  }
-
-  // 2. Contact Phone Number Normalization and Match Validation
-  const cleanPhone = this.newUser.phonenumber ? String(this.newUser.phonenumber).trim() : '';
-  const phoneRegex = /^[6-9]\d{9}$/; // Validates typical 10-digit smartphone sequence variants
-  
-  if (!cleanPhone) {
-    this.notify.warning('Please enter a valid primary mobile contact phone number.');
-    return;
-  } else if (!phoneRegex.test(cleanPhone)) {
-    this.notify.warning('Invalid Phone Number. Please provide a standard 10-digit mobile number.');
-    return;
-  }
-
-  // 3. Email Validation Syntax Processing Engine Check
-  const cleanEmail = this.newUser.emailid ? this.newUser.emailid.trim().toLowerCase() : '';
-  // const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  
-  // if (!cleanEmail) {
-  //   this.notify.warning('Email address is mandatory for invoice processing tracking.');
-  //   return;
-  // } else if (!emailRegex.test(cleanEmail)) {
-  //   this.notify.warning('The email address format provided is invalid.');
-  //   return;
-  // }
-
-  // 4. Conditional Tax Profile GST Structural Validation Gate
-  const cleanGst = this.newUser.gstnumber ? this.newUser.gstnumber.trim().toUpperCase() : '';
-  if (this.filterState.taxType === 'GST' || cleanGst.length > 0) {
-    const gstRegex = /^\d{2}[A-Z]{5}\d{4}[A-Z]{1}[A-Z\d]{1}[Z]{1}[A-Z\d]{1}$/;
+    if (!this.newUser.shopname?.trim()) {
+      this.notify.warning('Shop Name is required to register a profile.');
+      return;
+    }
     
-    if (!cleanGst) {
-      this.notify.warning('A valid GST identification record number must be tied to tax files.');
-      return;
-    } else if (!gstRegex.test(cleanGst)) {
-      this.notify.warning('Invalid GSTIN format structure. Must match standard 15-character statutory limits.');
+    if (!this.newUser.ownername?.trim()) {
+      this.notify.warning('Owner Name is a required field.');
       return;
     }
-  }
 
-  // 5. Credit Limit Floor Limit Controls Checks
-  if (this.newUser.creditlimit === undefined || this.newUser.creditlimit === null || this.newUser.creditlimit < 0) {
-    this.notify.warning('Please assign a safe baseline credit limit threshold value greater than or equal to 0.');
-    return;
-  }
-
-  // ⚠️ Format fields cleanly to standardize raw strings into clear data payloads
-  const formatPayload = {
-    ...this.newUser,
-    shopname: this.newUser.shopname.trim(),
-    ownername: this.newUser.ownername.trim(),
-    phonenumber: cleanPhone,
-    emailid: cleanEmail,
-    gstnumber: cleanGst || 'N/A', // Set default fallback if unassigned
-    status: 'PENDING' // Ensures it naturally flows cleanly into registration approvals view tab queues
-  };
-
-  // 6. Safe Pipeline Dispatch Execution Layer
-  this.userService.createUser(formatPayload).subscribe({
-    next: (response: any) => {
-      this.notify.success(`User account profile for "${formatPayload.shopname}" was successfully requested.`);
-      this.loadUsers(); // Dynamic table reload refresh
-      this.closeUserModal(); // Terminate window modal visibility tree safely
-    },
-    error: (err: unknown) => {
-      this.notify.error('Could not submit details. Server responded with a structural verification rejection exception.');
+    const cleanPhone = this.newUser.phonenumber ? String(this.newUser.phonenumber).trim() : '';
+    const phoneRegex = /^[6-9]\d{9}$/;
+    
+    if (!cleanPhone) {
+      this.notify.warning('Please enter a valid primary mobile contact phone number.');
+      return;
+    } else if (!phoneRegex.test(cleanPhone)) {
+      this.notify.warning('Invalid Phone Number. Please provide a standard 10-digit mobile number.');
+      return;
     }
-  });
-}
+
+    const cleanEmail = this.newUser.emailid ? this.newUser.emailid.trim().toLowerCase() : '';
+    const cleanGst = this.newUser.gstnumber ? this.newUser.gstnumber.trim().toUpperCase() : '';
+    
+    if (this.filterState.taxType === 'GST' || cleanGst.length > 0) {
+      const gstRegex = /^\d{2}[A-Z]{5}\d{4}[A-Z]{1}[A-Z\d]{1}[Z]{1}[A-Z\d]{1}$/;
+      
+      if (!cleanGst) {
+        this.notify.warning('A valid GST identification record number must be tied to tax files.');
+        return;
+      } else if (!gstRegex.test(cleanGst)) {
+        this.notify.warning('Invalid GSTIN format structure. Must match standard 15-character statutory limits.');
+        return;
+      }
+    }
+
+    if (this.newUser.creditlimit === undefined || this.newUser.creditlimit === null || this.newUser.creditlimit < 0) {
+      this.notify.warning('Please assign a safe baseline credit limit threshold value greater than or equal to 0.');
+      return;
+    }
+
+    const formatPayload = {
+      ...this.newUser,
+      shopname: this.newUser.shopname.trim(),
+      ownername: this.newUser.ownername.trim(),
+      phonenumber: cleanPhone,
+      emailid: cleanEmail,
+      gstnumber: cleanGst || 'N/A',
+      status: 'PENDING'
+    };
+
+    this.userService.createUser(formatPayload).subscribe({
+      next: (response: any) => {
+        this.notify.success(`User account profile for "${formatPayload.shopname}" was successfully requested.`);
+        this.loadUsers();
+        this.closeUserModal();
+      },
+      error: (err: unknown) => {
+        this.notify.error('Could not submit details. Server responded with a structural verification rejection exception.');
+      }
+    });
+  }
 
   toggleUserStatus(user: User): void {
     const userId = user.uid || '';
@@ -403,32 +393,30 @@ export class UserManagement implements OnInit {
 
     this.userService.updateCreditLimit(userId, finalPayload).subscribe({
       next: (response: any) => {
-        this.notify.success(`Status for "${user.shopname}" modified to ${updatedStatus === 'APPROVED' ? 'Active' : 'Inactive'}.`); // ✅ Success Snackbar replacement
+        this.notify.success(`Status for "${user.shopname}" modified to ${updatedStatus === 'APPROVED' ? 'Active' : 'Inactive'}.`);
         user.status = updatedStatus; 
         this.applyFilterMapping(); 
       },
       error: (err: unknown) => {
-        this.notify.error('Failed to change authorization status tracking flags.'); // ✅ Error Snackbar replacement
+        this.notify.error('Failed to change authorization status tracking flags.');
       }
     });
   }
 
   handleApprove(user: User): void {
     this.creditLimitTargetUser = user;
-    this.promptCreditLimit = 10000; // Reset slider position default value
+    this.promptCreditLimit = 10000;
     this.isCreditLimitSubmitting = false;
     this.isCreditLimitModalOpen = true;
     this.cdr.markForCheck();
   }
 
-  // ✅ Step 2: Cancel handler closure
   closeCreditLimitModal(): void {
     this.isCreditLimitModalOpen = false;
     this.creditLimitTargetUser = null;
     this.cdr.markForCheck();
   }
 
-  // ✅ Step 3: Dispatch approval payload downstream with selected credit limit
   submitApprovalWithLimit(): void {
     if (!this.creditLimitTargetUser) return;
     this.isCreditLimitSubmitting = true;
@@ -440,7 +428,6 @@ export class UserManagement implements OnInit {
       creditlimit: this.promptCreditLimit
     };
 
-    // Calls your existing user update API architecture
     this.userService.updateCreditLimit(userId, finalPayload).subscribe({
       next: () => {
         this.notify.success(`Registration form accepted for "${this.creditLimitTargetUser.shopname}" with limit ${this.promptCreditLimit}.`);
@@ -465,11 +452,11 @@ export class UserManagement implements OnInit {
 
     this.userService.updateCreditLimit(userId, finalPayload).subscribe({
       next: (response: any) => {
-        this.notify.warning(`Registration request for "${user.shopname}" has been rejected.`); // ✅ Warning Snackbar replacement
+        this.notify.warning(`Registration request for "${user.shopname}" has been rejected.`);
         this.loadUsers(); 
       },
       error: (err: unknown) => {
-        this.notify.error('Failed to process submission rejection notice.'); // ✅ Error Snackbar replacement
+        this.notify.error('Failed to process submission rejection notice.');
       }
     });
   }

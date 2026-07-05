@@ -1,0 +1,137 @@
+<div class="orders-container">
+  <!-- Header Section -->
+  <div class="header-section">
+    <div>
+      <h1>Orders</h1>
+      <p class="subtitle">View and manage all buyer orders</p>
+    </div>
+  </div>
+
+  <!-- Dynamic Metric Overview Cards -->
+  <div class="metrics-grid">
+    <div class="metric-card">
+      <div class="metric-value">{{ metrics.total }}</div>
+      <div class="metric-label">Total Orders</div>
+      <span class="dot black"></span>
+    </div>
+    <div class="metric-card">
+      <div class="metric-value pending-text">{{ metrics.pending }}</div>
+      <div class="metric-label">Pending</div>
+      <span class="dot orange"></span>
+    </div>
+    <div class="metric-card">
+      <div class="metric-value confirmed-text">{{ metrics.confirmed }}</div>
+      <div class="metric-label">Confirmed</div>
+      <span class="dot green"></span>
+    </div>
+    <div class="metric-card">
+      <div class="metric-value delivered-text">{{ metrics.delivered }}</div>
+      <div class="metric-label">Delivered</div>
+      <span class="dot blue"></span>
+    </div>
+    <div class="metric-card">
+      <div class="metric-value cancelled-text">{{ metrics.cancelled }}</div>
+      <div class="metric-label">Cancelled</div>
+      <span class="dot red"></span>
+    </div>
+  </div>
+
+  <!-- Table Controls Row Header -->
+  <div class="table-controls">
+    <div class="tabs-wrapper">
+      <button class="tab-btn" [class.active]="activeTab === 'ALL'" (click)="loadOrders('ALL')">All</button>
+      <button class="tab-btn" [class.active]="activeTab === 'PENDING'" (click)="loadOrders('PENDING')">Pending</button>
+      <button class="tab-btn" [class.active]="activeTab === 'CONFIRMED'" (click)="loadOrders('CONFIRMED')">Confirmed</button>
+      <button class="tab-btn" [class.active]="activeTab === 'DELIVERED'" (click)="loadOrders('DELIVERED')">Delivered</button>
+      <button class="tab-btn" [class.active]="activeTab === 'CANCELLED'" (click)="loadOrders('CANCELLED')">Cancelled</button>
+    </div>
+    <div class="search-wrapper">
+      <input type="text" placeholder="Search by order ID or buyer..." (input)="onSearch($event)">
+    </div>
+  </div>
+
+  <!-- Table Section Card Container -->
+  <div class="table-container">
+    <!-- Orders Data Table -->
+    <table class="orders-table">
+      <thead>
+        <tr>
+          <th>Order ID</th>
+          <th>Ordered Date</th>
+          <th>Buyer Name</th>
+          <th>Contact</th>
+          <th>Items</th>
+          <th>Total Amount</th>
+          <th>Payment</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- Dynamic Row Generation -->
+        <tr *ngFor="let order of filteredOrders">
+          <td class="order-id">#SH-2025-{{ order.id.toString().padStart(4, '0') }}</td>
+          <td class="date-cell">
+            {{ order.createdAt | date:'dd MMM yyyy' }}
+            <span class="time">{{ order.createdAt | date:'hh:mm a' }}</span>
+          </td>
+          <td class="buyer-name">{{ order.buyerName }}</td>
+          <td class="contact-cell">
+            {{ order.contactName }}
+            <span class="phone">{{ order.contactPhone }}</span>
+          </td>
+          <td>{{ order.itemsCount }}</td>
+          <td class="amount-cell">₹{{ order.totalAmount | number:'1.0-0' }}</td>
+          <td>{{ order.paymentMode }}</td>
+          <td>
+            <!-- Interactive Status Dropdown Trigger Selection -->
+            <div class="dropdown-wrapper">
+              <span class="badge" [ngClass]="{
+                'pending': order.orderStatus === 'PENDING',
+                'confirmed': order.orderStatus === 'CONFIRMED',
+                'delivered': order.orderStatus === 'DELIVERED',
+                'cancelled': order.orderStatus === 'CANCELLED'
+              }">
+                {{ order.orderStatus | titlecase }}
+                <select [value]="order.orderStatus" (change)="changeStatus(order.id, $any($event.target).value)" class="status-select">
+                  <option value="PENDING">Pending</option>
+                  <option value="CONFIRMED">Confirmed</option>
+                  <option value="DELIVERED">Delivered</option>
+                  <option value="CANCELLED">Cancelled</option>
+                </select>
+              </span>
+            </div>
+          </td>
+          <td>
+            <button class="btn-view" (click)="viewOrderDetails(order.id)">View Order</button>
+          </td>
+        </tr>
+
+        <!-- Fallback Empty State Condition -->
+        <tr *ngIf="filteredOrders.length === 0">
+          <td colspan="9" style="text-align: center; padding: 3rem; color: #6B7280;">
+            No orders found matching this status or query criteria.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- Table Footer / Pagination Layout Toolbar -->
+    <div class="pagination-footer">
+      <div class="pagination-info">
+        Showing 1-{{ filteredOrders.length }} of {{ orders.length }} orders
+      </div>
+      
+      <div class="pagination-controls">
+        <button class="page-btn disabled" aria-label="Previous Page">&lt;</button>
+        <button class="page-btn active">1</button>
+        <button class="page-btn">2</button>
+        <button class="page-btn">3</button>
+        <span class="dots">...</span>
+        <button class="page-btn">161</button>
+        <button class="page-btn" aria-label="Next Page">&gt;</button>
+      </div>
+    </div>
+
+  </div>
+</div>

@@ -1,225 +1,233 @@
 <div class="user-management-container">
 
-    <div class="header-row">
-        <h2>User Management</h2>
-        <div class="header-actions">
-            <div class="search-box">
-                <input type="text" 
-                       [(ngModel)]="searchQuery" 
-                       (input)="filterUsersByShopName()" 
-                       placeholder="Search by shop name...">
-                <i class="bi bi-search"></i>
-            </div>
-            <button class="filter-btn" (click)="toggleFilterDrawer(true)">
-                <i class="bi bi-funnel"></i>
-            </button>
-            <button class="add-user-btn" (click)="openAddUserModal()">Add User</button>
-        </div>
-    </div>
-
-    <div class="tabs-nav">
-        <button [class.active]="activeTab === 'list'" (click)="activeTab = 'list'">User List</button>
-        <button [class.active]="activeTab === 'approvals'" (click)="activeTab = 'approvals'">Approvals</button>
-    </div>
-
-    @if (activeTab === 'list') {
-        <div class="table-card" style="margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0;">
-            <table class="admin-table">
-                <thead>
-                    <tr>
-                        <th>Shop Name</th>
-                        <th>Owner Name</th>
-                        <th>Mobile Number</th>
-                        <th>GST Number</th>
-                        <th>Credit Limit</th>
-                        <th>Status</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @for (user of paginatedUsersList; track user.uid) {
-                        <tr>
-                            <td class="font-bold">{{ user.shopname }}</td>
-                            <td>{{ user.ownername }}</td>
-                            <td>{{ user.phonenumber }}</td>
-                            <td><code>{{ user.gstnumber }}</code></td>
-                            <td>{{ user.creditlimit | number }}</td>
-                            <td>
-                                <div class="status-toggle-wrapper">
-                                    <span class="toggle-label" [class.active-label]="user.status === 'INACTIVE'">Inactive</span>
-                                    <label class="switch">
-                                        <input type="checkbox"
-                                            [checked]="user.status === 'APPROVED' || user.status === 'ACTIVE'"
-                                            (change)="toggleUserStatus(user)">
-                                        <span class="slider"></span>
-                                    </label>
-                                    <span class="toggle-label"
-                                        [class.active-label]="user.status === 'APPROVED' || user.status === 'ACTIVE'">Active</span>
-                                </div>
-                            </td>
-                            <td>
-                                <button class="action-view-btn" (click)="openViewDetailsModal(user)">
-                                    <i class="bi bi-eye"></i>
-                                </button>
-                            </td>
-                        </tr>
-                    } @empty {
-                        <tr>
-                            <td colspan="7" class="text-center empty-state">
-                                No active user accounts found inside database collections.
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-
-        <div class="table-pagination-footer-bar">
-            <div class="pagination-left-meta">
-                <span class="range-display-text">
-                    Showing 
-                    <strong>{{ usersList.length === 0 ? 0 : (userCurrentPage - 1) * userPageSize + 1 }}</strong> 
-                    to 
-                    <strong>{{ (userCurrentPage * userPageSize) > usersList.length ? usersList.length : (userCurrentPage * userPageSize) }}</strong> 
-                    of 
-                    <strong>{{ usersList.length }}</strong> users
-                </span>
-                <div class="page-size-selector-wrapper">
-                    <label>View Rows:</label>
-                    <select [value]="userPageSize" (change)="onUserPageSizeChange($event)" class="size-dropdown">
-                        <option [value]="10">10</option>
-                        <option [value]="25">25</option>
-                        <option [value]="50">50</option>
-                        <option [value]="100">100</option>
-                    </select>
+    <!-- Primary Layout Toggle: List & Approvals Views -->
+    @if (!isDetailsModalOpen) {
+        <div class="header-row">
+            <h2>User Management</h2>
+            <div class="header-actions">
+                <div class="search-box">
+                    <input type="text" 
+                           [(ngModel)]="searchQuery" 
+                           (input)="filterUsersByShopName()" 
+                           placeholder="Search by shop name...">
+                    <i class="bi bi-search"></i>
                 </div>
-            </div>
-
-            <div class="pagination-right-navigation-controls">
-                <button type="button" class="nav-arrow-btn" [disabled]="userCurrentPage === 1" (click)="goToUserPage(userCurrentPage - 1)">
-                    <i class="bi bi-chevron-left"></i> Previous
+                <button class="filter-btn" (click)="toggleFilterDrawer(true)">
+                    <i class="bi bi-funnel"></i>
                 </button>
-                <div class="page-numbers-cluster">
-                    @for (dummy of [].constructor(userTotalPages); track $index) {
-                        <button type="button" 
-                                class="page-num-indicator"
-                                [class.active-page]="userCurrentPage === ($index + 1)"
-                                (click)="goToUserPage($index + 1)">
-                            {{ $index + 1 }}
-                        </button>
-                    }
-                </div>
-                <button type="button" class="nav-arrow-btn" [disabled]="userCurrentPage === userTotalPages" (click)="goToUserPage(userCurrentPage + 1)">
-                    Next <i class="bi bi-chevron-right"></i>
-                </button>
-            </div>
-        </div>
-    }
-
-    @if (activeTab === 'approvals') {
-        <div class="table-card" style="margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0;">
-            <table class="admin-table">
-                <thead>
-                    <tr>
-                        <th>Shop Name</th>
-                        <th>Owner Name</th>
-                        <th>Mobile Number</th>
-                        <th>GST Number</th>
-                        <th>Shop Board Image</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @for (approval of paginatedApprovalsList; track approval.uid) {
-                        <tr>
-                            <td class="font-bold">{{ approval.shopname }}</td>
-                            <td>{{ approval.ownername }}</td>
-                            <td>{{ approval.phonenumber }}</td>
-                            <td><code>{{ approval.gstnumber }}</code></td>
-                            <td>
-                                <a href="#" class="image-link" (click)="$event.preventDefault(); openImagePreviewLightbox(approval)">
-                                    {{ approval.shopname ? (approval.shopname | lowercase) + '_board.jpg' : 'shop_board_attachment.jpg' }}
-                                    <i class="bi bi-paperclip"></i>
-                                </a>
-                            </td>
-                            <td>
-                                <div class="approval-actions">
-                                    <button class="reject-btn" (click)="handleReject(approval)"><i class="bi bi-x"></i></button>
-                                    <button class="approve-btn" (click)="handleApprove(approval)"><i class="bi bi-check"></i></button>
-                                </div>
-                            </td>
-                        </tr>
-                    } @empty {
-                        <tr>
-                            <td colspan="6" class="text-center empty-state">
-                                No pending sign-off requests left in the approval pipeline queue.
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-
-        <div class="table-pagination-footer-bar">
-            <div class="pagination-left-meta">
-                <span class="range-display-text">
-                    Showing 
-                    <strong>{{ approvalsList.length === 0 ? 0 : (approvalCurrentPage - 1) * approvalPageSize + 1 }}</strong> 
-                    to 
-                    <strong>{{ (approvalCurrentPage * approvalPageSize) > approvalsList.length ? approvalsList.length : (approvalCurrentPage * approvalPageSize) }}</strong> 
-                    of 
-                    <strong>{{ approvalsList.length }}</strong> requests
-                </span>
-                <div class="page-size-selector-wrapper">
-                    <label>View Rows:</label>
-                    <select [value]="approvalPageSize" (change)="onApprovalPageSizeChange($event)" class="size-dropdown">
-                        <option [value]="10">10</option>
-                        <option [value]="25">25</option>
-                        <option [value]="50">50</option>
-                        <option [value]="100">100</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="pagination-right-navigation-controls">
-                <button type="button" class="nav-arrow-btn" [disabled]="approvalCurrentPage === 1" (click)="goToApprovalPage(approvalCurrentPage - 1)">
-                    <i class="bi bi-chevron-left"></i> Previous
-                </button>
-                <div class="page-numbers-cluster">
-                    @for (dummy of [].constructor(approvalTotalPages); track $index) {
-                        <button type="button" 
-                                class="page-num-indicator"
-                                [class.active-page]="approvalCurrentPage === ($index + 1)"
-                                (click)="goToApprovalPage($index + 1)">
-                            {{ $index + 1 }}
-                        </button>
-                    }
-                </div>
-                <button type="button" class="nav-arrow-btn" [disabled]="approvalCurrentPage === approvalTotalPages" (click)="goToApprovalPage(approvalCurrentPage + 1)">
-                    Next <i class="bi bi-chevron-right"></i>
-                </button>
+                <button class="add-user-btn" (click)="openAddUserModal()">Add User</button>
             </div>
         </div>
 
-        @if (isLightboxOpen) {
-            <div class="lightbox-backdrop" (click)="closeImagePreviewLightbox()">
-                <div class="lightbox-window-card" (click)="$event.stopPropagation()">
-                    <div class="lightbox-top-bar">
-                        <span class="file-name-heading">
-                            {{ lightboxTargetUser?.shopname ? (lightboxTargetUser.shopname | lowercase) + '_board.jpg' : 'img0398.jpg' }}
+        <div class="tabs-nav">
+            <button [class.active]="activeTab === 'list'" (click)="activeTab = 'list'">User List</button>
+            <button [class.active]="activeTab === 'approvals'" (click)="activeTab = 'approvals'">Approvals</button>
+        </div>
+
+        @if (activeTab === 'list') {
+            <div class="list-tab-content">
+                <div class="table-card" style="margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0;">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>Shop Name</th>
+                                <th>Owner Name</th>
+                                <th>Mobile Number</th>
+                                <th>GST Number</th>
+                                <th>Credit Limit</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (user of paginatedUsersList; track user.uid) {
+                                <tr>
+                                    <td class="font-bold">{{ user.shopname }}</td>
+                                    <td>{{ user.ownername }}</td>
+                                    <td>{{ user.phonenumber }}</td>
+                                    <td><code>{{ user.gstnumber }}</code></td>
+                                    <td>{{ user.creditlimit | number }}</td>
+                                    <td>
+                                        <div class="status-toggle-wrapper">
+                                            <span class="toggle-label" [class.active-label]="user.status === 'INACTIVE'">Inactive</span>
+                                            <label class="switch">
+                                                <input type="checkbox"
+                                                    [checked]="user.status === 'APPROVED' || user.status === 'ACTIVE'"
+                                                    (change)="toggleUserStatus(user)">
+                                                <span class="slider"></span>
+                                            </label>
+                                            <span class="toggle-label"
+                                                [class.active-label]="user.status === 'APPROVED' || user.status === 'ACTIVE'">Active</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <button class="action-view-btn" (click)="openViewDetailsModal(user)">
+                                            <i class="bi bi-eye"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            } @empty {
+                                <tr>
+                                    <td colspan="7" class="text-center empty-state">
+                                        No active user accounts found inside database collections.
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="table-pagination-footer-bar">
+                    <div class="pagination-left-meta">
+                        <span class="range-display-text">
+                            Showing 
+                            <strong>{{ usersList.length === 0 ? 0 : (userCurrentPage - 1) * userPageSize + 1 }}</strong> 
+                            to 
+                            <strong>{{ (userCurrentPage * userPageSize) > usersList.length ? usersList.length : (userCurrentPage * userPageSize) }}</strong> 
+                            of 
+                            <strong>{{ usersList.length }}</strong> users
                         </span>
-                        <button type="button" class="lightbox-exit-btn" (click)="closeImagePreviewLightbox()">
-                            <i class="bi bi-x-lg"></i>
-                        </button>
+                        <div class="page-size-selector-wrapper">
+                            <label>View Rows:</label>
+                            <select [value]="userPageSize" (change)="onUserPageSizeChange($event)" class="size-dropdown">
+                                <option [value]="10">10</option>
+                                <option [value]="25">25</option>
+                                <option [value]="50">50</option>
+                                <option [value]="100">100</option>
+                            </select>
+                        </div>
                     </div>
-                    <div class="lightbox-viewing-stage">
-                        <img [src]="lightboxTargetUser?.image" alt="Shop Board Document Attachment Preview Row">
+
+                    <div class="pagination-right-navigation-controls">
+                        <button type="button" class="nav-arrow-btn" [disabled]="userCurrentPage === 1" (click)="goToUserPage(userCurrentPage - 1)">
+                            <i class="bi bi-chevron-left"></i> Previous
+                        </button>
+                        <div class="page-numbers-cluster">
+                            @for (dummy of [].constructor(userTotalPages); track $index) {
+                                <button type="button" 
+                                        class="page-num-indicator"
+                                        [class.active-page]="userCurrentPage === ($index + 1)"
+                                        (click)="goToUserPage($index + 1)">
+                                    {{ $index + 1 }}
+                                </button>
+                            }
+                        </div>
+                        <button type="button" class="nav-arrow-btn" [disabled]="userCurrentPage === userTotalPages" (click)="goToUserPage(userCurrentPage + 1)">
+                            Next <i class="bi bi-chevron-right"></i>
+                        </button>
                     </div>
                 </div>
             </div>
         }
+
+        @if (activeTab === 'approvals') {
+            <div class="approvals-tab-content">
+                <div class="table-card" style="margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0;">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>Shop Name</th>
+                                <th>Owner Name</th>
+                                <th>Mobile Number</th>
+                                <th>GST Number</th>
+                                <th>Shop Board Image</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (approval of paginatedApprovalsList; track approval.uid) {
+                                <tr>
+                                    <td class="font-bold">{{ approval.shopname }}</td>
+                                    <td>{{ approval.ownername }}</td>
+                                    <td>{{ approval.phonenumber }}</td>
+                                    <td><code>{{ approval.gstnumber }}</code></td>
+                                    <td>
+                                        <a href="#" class="image-link" (click)="$event.preventDefault(); openImagePreviewLightbox(approval)">
+                                            {{ approval.shopname ? (approval.shopname | lowercase) + '_board.jpg' : 'shop_board_attachment.jpg' }}
+                                            <i class="bi bi-paperclip"></i>
+                                        </a>
+                                    </td>
+                                    <td>
+                                        <div class="approval-actions">
+                                            <button class="reject-btn" (click)="handleReject(approval)"><i class="bi bi-x"></i></button>
+                                            <button class="approve-btn" (click)="handleApprove(approval)"><i class="bi bi-check"></i></button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            } @empty {
+                                <tr>
+                                    <td colspan="6" class="text-center empty-state">
+                                        No pending sign-off requests left in the approval pipeline queue.
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="table-pagination-footer-bar">
+                    <div class="pagination-left-meta">
+                        <span class="range-display-text">
+                            Showing 
+                            <strong>{{ approvalsList.length === 0 ? 0 : (approvalCurrentPage - 1) * approvalPageSize + 1 }}</strong> 
+                            to 
+                            <strong>{{ (approvalCurrentPage * approvalPageSize) > approvalsList.length ? approvalsList.length : (approvalCurrentPage * approvalPageSize) }}</strong> 
+                            of 
+                            <strong>{{ approvalsList.length }}</strong> requests
+                        </span>
+                        <div class="page-size-selector-wrapper">
+                            <label>View Rows:</label>
+                            <select [value]="approvalPageSize" (change)="onApprovalPageSizeChange($event)" class="size-dropdown">
+                                <option [value]="10">10</option>
+                                <option [value]="25">25</option>
+                                <option [value]="50">50</option>
+                                <option [value]="100">100</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="pagination-right-navigation-controls">
+                        <button type="button" class="nav-arrow-btn" [disabled]="approvalCurrentPage === 1" (click)="goToApprovalPage(approvalCurrentPage - 1)">
+                            <i class="bi bi-chevron-left"></i> Previous
+                        </button>
+                        <div class="page-numbers-cluster">
+                            @for (dummy of [].constructor(approvalTotalPages); track $index) {
+                                <button type="button" 
+                                        class="page-num-indicator"
+                                        [class.active-page]="approvalCurrentPage === ($index + 1)"
+                                        (click)="goToApprovalPage($index + 1)">
+                                    {{ $index + 1 }}
+                                </button>
+                            }
+                        </div>
+                        <button type="button" class="nav-arrow-btn" [disabled]="approvalCurrentPage === approvalTotalPages" (click)="goToApprovalPage(approvalCurrentPage + 1)">
+                            Next <i class="bi bi-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+
+                @if (isLightboxOpen) {
+                    <div class="lightbox-backdrop" (click)="closeImagePreviewLightbox()">
+                        <div class="lightbox-window-card" (click)="$event.stopPropagation()">
+                            <div class="lightbox-top-bar">
+                                <span class="file-name-heading">
+                                    {{ lightboxTargetUser?.shopname ? (lightboxTargetUser.shopname | lowercase) + '_board.jpg' : 'img0398.jpg' }}
+                                </span>
+                                <button type="button" class="lightbox-exit-btn" (click)="closeImagePreviewLightbox()">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                            <div class="lightbox-viewing-stage">
+                                <img [src]="lightboxTargetUser?.image" alt="Shop Board Document Attachment Preview Row">
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
     }
 
+    <!-- FILTER SIDEBAR DRAWER -->
     @if (isFilterDrawerOpen) {
         <div class="filter-drawer-backdrop" (click)="toggleFilterDrawer(false)">
             <div class="filter-drawer-sheet" (click)="$event.stopPropagation()">
@@ -260,58 +268,7 @@
         </div>
     }
 
-    @if (isDetailsModalOpen) {
-        <div class="drawer-backdrop" (click)="closeViewDetailsModal()">
-            <div class="drawer-sheet view-details-sheet" (click)="$event.stopPropagation()">
-                <div class="drawer-header no-border">
-                    <h3>User Details</h3>
-                    <button type="button" class="close-btn" (click)="closeViewDetailsModal()">
-                        <i class="bi bi-x-lg"></i>
-                    </button>
-                </div>
-                <div class="drawer-body view-details-body">
-                    <div class="profile-banner-card">
-                        <div class="profile-info-meta">
-                            <h2 class="banner-shop-name">{{ selectedUser?.shopname || 'N/A' }}</h2>
-                            <p class="banner-owner-sub">
-                                {{ selectedUser?.ownername || 'N/A' }} <span class="divider-pipe">|</span> {{ selectedUser?.phonenumber }}
-                            </p>
-                        </div>
-                        <label class="switch">
-                            <input type="checkbox"
-                                [checked]="selectedUser?.status === 'APPROVED' || selectedUser?.status === 'ACTIVE'"
-                                (change)="toggleUserStatus(selectedUser)">
-                            <span class="slider"></span>
-                        </label>
-                    </div>
-                    <div class="details-metadata-grid">
-                        <div class="meta-data-item">
-                            <span class="meta-label">GST Number</span>
-                            <span class="meta-value text-bold-dark">{{ selectedUser?.gstnumber || 'N/A' }}</span>
-                        </div>
-                        <div class="meta-data-item">
-                            <span class="meta-label">Email Address</span>
-                            <span class="meta-value text-medium-dark">{{ selectedUser?.emailid || 'Not Provided' }}</span>
-                        </div>
-                    </div>
-                    <div class="showcase-section">
-                        <span class="meta-label spacing-bottom">Shop Board Photo</span>
-                        @if (selectedUser?.image) {
-                            <div class="image-thumbnail-frame">
-                                <img [src]="selectedUser?.image" alt="Shop Board Document Asset">
-                            </div>
-                        } @else {
-                            <div class="image-thumbnail-fallback">
-                                <i class="bi bi-image-alt"></i>
-                                <p>No shop board photo uploaded to this profile record.</p>
-                            </div>
-                        }
-                    </div>
-                </div>
-            </div>
-        </div>
-    }
-
+    <!-- CREATION MODAL DRAWER -->
     @if (isUserModalOpen) {
         <div class="drawer-backdrop" (click)="closeUserModal()">
             <div class="drawer-sheet" (click)="$event.stopPropagation()">
@@ -381,6 +338,7 @@
         </div>
     }
 
+    <!-- APPROVAL OVERLAY MODAL -->
     @if (isCreditLimitModalOpen) {
         <div class="limit-modal-overlay" (click)="closeCreditLimitModal()">
             <div class="limit-modal-content" (click)="$event.stopPropagation()">
@@ -440,4 +398,180 @@
         </div>
     }
 
+    <!-- BUYER PROFILE DASHBOARD VIEW -->
+    @if (isDetailsModalOpen) {
+        <div class="buyer-dashboard-overlay">
+            
+            <!-- Top Dashboard Navigation Toolbar Header Row -->
+            <div class="dashboard-header-row">
+                <button type="button" class="btn-back-nav" (click)="closeViewDetailsModal()">
+                    <i class="bi bi-arrow-left"></i> Back
+                </button>
+                <h2>{{ selectedUser?.shopname || 'Buyer Profile' }}</h2>
+            </div>
+
+            <!-- Two-Column Flexible Layout Grid -->
+            <div class="buyer-dashboard-grid">
+                
+                <!-- LEFT COLUMN: Account Management & Parameters Info Cards Stack -->
+                <div class="left-parameter-column">
+                    
+                    <!-- Buyer Information Display -->
+                    <div class="panel-card">
+                        <h3>Buyer Information</h3>
+                        <div class="info-stack">
+                            <div class="info-row">
+                                <label>Buyer Name</label>
+                                <span>{{ selectedUser?.shopname || 'N/A' }}</span>
+                            </div>
+                            <div class="info-row">
+                                <label>Contact Person</label>
+                                <span>{{ selectedUser?.ownername || 'N/A' }}</span>
+                            </div>
+                            <div class="info-row">
+                                <label>Phone</label>
+                                <span>{{ selectedUser?.phonenumber || 'N/A' }}</span>
+                            </div>
+                            <div class="info-row">
+                                <label>Location</label>
+                                <span>Anna Nagar, Chennai - 600040</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Credits Limit Slider Widget Control -->
+                    <div class="panel-card">
+                        <h3>Credits Usage <span class="max-annotation">(Max 10,00,000)</span></h3>
+                        
+                        <div class="range-slider-block">
+                            <input type="range" min="0" max="1000000" step="10000" 
+                                   [(ngModel)]="selectedUser.creditlimit" class="orange-slider-track">
+                            <div class="slider-labels">
+                                <span class="current-label-val">{{ selectedUser?.creditlimit | number }}</span>
+                                <span class="max-label-val">10,00,000</span>
+                            </div>
+                        </div>
+
+                        <div class="credit-fields-row">
+                            <div class="field-item">
+                                <label>Used Credits</label>
+                                <div class="input-with-icon">
+                                    <input type="text" [value]="selectedUser?.creditlimit | number" readonly>
+                                    <i class="bi bi-pencil inline-edit"></i>
+                                </div>
+                            </div>
+                            <div class="field-item">
+                                <label>Total Credits</label>
+                                <input type="text" value="10,00,000" disabled class="disabled-bg-input">
+                            </div>
+                        </div>
+
+                        <div class="panel-actions-row">
+                            <button type="button" class="btn-panel-cancel" (click)="closeViewDetailsModal()">Cancel</button>
+                            <button type="button" class="btn-panel-save" (click)="closeViewDetailsModal()">Save changes</button>
+                        </div>
+                    </div>
+
+                    <!-- Internal Admin Notes Text Field Area -->
+                    <div class="panel-card">
+                        <h3>Admin Notes</h3>
+                        <p class="desc-caption">Internal note visible only to admin</p>
+                        <textarea class="admin-textarea" placeholder="Add a note about this order (not shared with buyer)..."></textarea>
+                    </div>
+
+                </div>
+
+                <!-- RIGHT COLUMN: Accordion Style Order Stream Matrix Summary Lists -->
+                <div class="right-orders-column">
+                    <div class="panel-card no-padding-card">
+                        
+                        <div class="panel-title-wrapper">
+                            <h3>Other Orders from {{ selectedUser?.shopname || 'Buyer' }}</h3>
+                        </div>
+
+                        <div class="orders-accordion-container">
+                            
+                            <!-- Accordion Card Block Element (Expanded State) -->
+                            <div class="accordion-item-card" [class.is-expanded]="isOrdersAccordionOpen">
+                                <div class="accordion-bar-header" (click)="isOrdersAccordionOpen = !isOrdersAccordionOpen">
+                                    <i class="bi" [ngClass]="isOrdersAccordionOpen ? 'bi-chevron-up' : 'bi-chevron-down'"></i>
+                                    <span class="order-id-label">#SH-2025-0821</span>
+                                    <span class="order-timestamp">24 Apr 2025</span>
+                                    <span class="order-total-amount">₹23,400</span>
+                                    <span class="badge-pill confirmed">Confirmed</span>
+                                    <span class="action-link-arrow">View &rarr;</span>
+                                </div>
+
+                                <!-- Nest Dropdown Matrix Details List -->
+                                @if (isOrdersAccordionOpen) {
+                                    <div class="accordion-dropdown-payload">
+                                        <div class="payload-header">
+                                            <h4>Ordered Items</h4>
+                                            <span class="counter-badge">3 items</span>
+                                        </div>
+                                        
+                                        <table class="nested-items-grid">
+                                            <thead>
+                                                <tr>
+                                                    <th>Product</th>
+                                                    <th>Variant</th>
+                                                    <th>Qty</th>
+                                                    <th>Unit Price</th>
+                                                    <th>Total</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td class="product-title-cell"><span class="avatar-dot"></span> Elachi</td>
+                                                    <td class="muted-td">Loose (25 kg)</td>
+                                                    <td>25 kg</td>
+                                                    <td class="muted-td">₹180/kg</td>
+                                                    <td class="orange-bold-total">₹4,500</td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="product-title-cell"><span class="avatar-dot"></span> Black Pepper</td>
+                                                    <td class="muted-td">Packing 1 kg</td>
+                                                    <td>10 kg</td>
+                                                    <td class="muted-td">₹650/kg</td>
+                                                    <td class="orange-bold-total">₹6,500</td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="product-title-cell"><span class="avatar-dot"></span> Cashew</td>
+                                                    <td class="muted-td">Bag (5kg) - 15 kg</td>
+                                                    <td>15 kg</td>
+                                                    <td class="muted-td">₹220/kg</td>
+                                                    <td class="orange-bold-total">₹3,300</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                }
+                            </div>
+
+                            <!-- Accordion Card Block Element (Collapsed Fallback States) -->
+                            <div class="accordion-bar-header dummy-row-item" (click)="isOrdersAccordionOpen = !isOrdersAccordionOpen">
+                                <i class="bi bi-chevron-down"></i>
+                                <span class="order-id-label">#SH-2025-0798</span>
+                                <span class="order-timestamp">08 Apr 2025</span>
+                                <span class="order-total-amount">₹18,650</span>
+                                <span class="badge-pill cancelled">Cancelled</span>
+                                <span class="action-link-arrow">View &rarr;</span>
+                            </div>
+
+                            <div class="accordion-bar-header dummy-row-item" (click)="isOrdersAccordionOpen = !isOrdersAccordionOpen">
+                                <i class="bi bi-chevron-down"></i>
+                                <span class="order-id-label">#SH-2025-0772</span>
+                                <span class="order-timestamp">25 Mar 2025</span>
+                                <span class="order-total-amount">₹31,500</span>
+                                <span class="badge-pill pending">Pending</span>
+                                <span class="action-link-arrow">View &rarr;</span>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    }
 </div>
