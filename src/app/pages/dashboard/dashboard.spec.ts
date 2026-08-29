@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-
 import { Dashboard } from './dashboard';
 
 describe('Dashboard', () => {
@@ -9,15 +8,21 @@ describe('Dashboard', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Dashboard]
-    })
-    .compileComponents();
+    }).compileComponents();
 
     fixture = TestBed.createComponent(Dashboard);
     component = fixture.componentInstance;
-    await fixture.whenStable();
+    fixture.detectChanges();
   });
 
-  it('should create', () => {
+  it('should create the component', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('should render "Coming Soon" heading', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const heading = compiled.querySelector('h1');
+    expect(heading).toBeTruthy();
+    expect(heading?.textContent?.trim()).toEqual('Coming Soon');
   });
 });

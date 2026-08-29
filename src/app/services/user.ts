@@ -12,6 +12,10 @@ export class UserService {
 
   constructor(private http: HttpClient) {}
 
+  getUserById(uid: string): Observable<User> {
+  return this.http.get<any>(`${this.baseUrl}/${uid}`);
+}
+
   getAllUsers(): Observable<User[]> {
     return this.http.get<User[]>(`${this.baseUrl}/all`);
   }
