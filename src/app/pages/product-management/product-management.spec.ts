@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-
+import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ProductManagement } from './product-management';
 
 describe('ProductManagement', () => {
@@ -8,9 +10,9 @@ describe('ProductManagement', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [ProductManagement]
-    })
-    .compileComponents();
+      imports: [ProductManagement],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
+    }).compileComponents();
 
     fixture = TestBed.createComponent(ProductManagement);
     component = fixture.componentInstance;

@@ -1,5 +1,6 @@
 <div class="admin-container">
-  
+
+  @if (showShell()) {
   <aside class="sidebar">
     <div class="logo-section">
       <span class="logo-icon">🌶️</span>
@@ -14,25 +15,24 @@
       <a routerLink="/dashboard" routerLinkActive="active"><i class="bi bi-grid"></i> Dashboard</a>
       <a routerLink="/users" routerLinkActive="active"><i class="bi bi-people"></i> User Management</a>
       <a routerLink="/products" routerLinkActive="active"><i class="bi bi-box-seam"></i> Product Management</a>
-      <a routerLink="/orders" routerLinkActive="active"><i class="bi bi-cart"></i> Orders <span class="badge">4</span></a>
-      <a routerLink="/reports" routerLinkActive="active"><i class="bi bi-bar-chart"></i> Reports</a>
+      <a routerLink="/orders" routerLinkActive="active"><i class="bi bi-cart"></i> Orders</a>
     </nav>
 
     <div class="sidebar-footer">
-      <a routerLink="/settings"><i class="bi bi-gear"></i> Settings</a>
-      <a routerLink="/logout" class="logout"><i class="bi bi-box-arrow-left"></i> Logout</a>
-      
+      <button type="button" class="logout" (click)="logout()"><i class="bi bi-box-arrow-left"></i> Logout</button>
+
       <div class="admin-profile">
-        <div class="avatar">AD</div>
+        <div class="avatar">{{ adminInitials() }}</div>
         <div class="profile-info">
-          <strong>Admin User</strong>
-          <small>Super Admin</small>
+          <strong>{{ adminName() }}</strong>
+          <small>Administrator</small>
         </div>
       </div>
     </div>
   </aside>
+  }
 
-  <main class="main-content">
+  <main class="main-content" [class.full-bleed]="!showShell()">
     <router-outlet></router-outlet>
   </main>
   @if (loading.isLoading()) {
@@ -42,14 +42,13 @@
         <div class="loading-bar-track">
           <div class="loading-bar-progress"></div>
         </div>
-        <!-- <p>Loading...</p> -->
       </div>
     </div>
   }
 
   <div class="toast-notification-global-stage">
     @for (toast of notify.toasts(); track toast.id) {
-      <div class="toast-card-banner" [ngClass]="'toast-' + toast.type" (click)="notify.clear(toast.id)">
+      <div class="toast-card-banner" [ngClass]="'toast-' + toast.type" role="alert" (click)="notify.clear(toast.id)">
         
         <div class="toast-accent-icon-box">
           @if (toast.type === 'success') { <i class="bi bi-check-circle-fill"></i> }
@@ -62,7 +61,7 @@
           {{ toast.message }}
         </div>
         
-        <button type="button" class="toast-dismiss-cross-btn">
+        <button type="button" class="toast-dismiss-cross-btn" aria-label="Dismiss notification">
           <i class="bi bi-x"></i>
         </button>
         

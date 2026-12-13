@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { User } from '../models/user.model';
+import { RegisterUserRequest, User, UserUpdate } from '../models/user.model';
 import { environment } from '../../environments/environment';
 
 @Injectable({
@@ -12,27 +12,23 @@ export class UserService {
 
   constructor(private http: HttpClient) {}
 
-  getUserById(uid: string): Observable<User> {
-  return this.http.get<any>(`${this.baseUrl}/${uid}`);
-}
-
   getAllUsers(): Observable<User[]> {
     return this.http.get<User[]>(`${this.baseUrl}/all`);
   }
 
-  createUser(userData: any): Observable<any> {
-    return this.http.post<any>(`${this.baseUrl}/register`, userData);
+  createUser(userData: RegisterUserRequest): Observable<unknown> {
+    return this.http.post(`${this.baseUrl}/register`, userData);
   }
 
-  approveUser(uid: string): Observable<any> {
-    return this.http.put<any>(`${this.baseUrl}/update/${uid}`, { status: 'APPROVED' });
+  /** Partial (merge) update: send only the fields that change. */
+  updateUser(uid: string, changes: UserUpdate): Observable<{ message?: string }> {
+    return this.http.put<{ message?: string }>(
+      `${this.baseUrl}/update/${encodeURIComponent(uid)}`,
+      changes
+    );
   }
 
-  rejectUser(uid: string): Observable<any> {
-    return this.http.put<any>(`${this.baseUrl}/update/${uid}`, { status: 'REJECTED' });
-  }
-
-  updateCreditLimit(uid: string, user: User): Observable<any> {
-    return this.http.put<any>(`${this.baseUrl}/update/${uid}`, user);
+  deleteUser(uid: string): Observable<unknown> {
+    return this.http.delete(`${this.baseUrl}/delete/${encodeURIComponent(uid)}`);
   }
 }

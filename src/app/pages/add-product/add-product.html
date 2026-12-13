@@ -23,7 +23,7 @@
 
           <div class="form-field width-100">
             <label>Product Name<span class="asterisk">*</span></label>
-            <input type="text" placeholder="e.g. Premium Turmeric Powder" [(ngModel)]="product.productname">
+            <input type="text" placeholder="e.g. Premium Turmeric Powder" [(ngModel)]="product.productname" maxlength="120">
           </div>
 
           <div class="form-field width-50">
@@ -36,16 +36,6 @@
               <option value="Dry Fruits">Dry Fruits</option>
               <option value="Herbs">Herbs</option>
               <option value="Blends">Blends</option>
-            </select>
-          </div>
-
-          <div class="form-field width-50">
-            <label>Unit<span class="asterisk">*</span></label>
-            <select [(ngModel)]="product.variant">
-              <option value="">kg / g / piece</option>
-              <option value="kg">kg</option>
-              <option value="g">g</option>
-              <option value="piece">piece</option>
             </select>
           </div>
 
@@ -66,8 +56,8 @@
             <thead>
               <tr>
                 <th>Variant Type</th>
-                <th>Weight (high-spec)</th>
-                <th>Price / kg</th>
+                <th>Weight<span class="asterisk">*</span></th>
+                <th>Price (Rs.)<span class="asterisk">*</span></th>
                 <th>Min. Order</th>
                 <th></th>
               </tr>
@@ -76,10 +66,10 @@
               <tr *ngFor="let item of variantsRows; let i = index">
                 <td><input type="text" class="cell-input type-badge" [(ngModel)]="item.type" placeholder="e.g Loose"></td>
                 <td><input type="text" class="cell-input" [(ngModel)]="item.weight" placeholder="1 kg, 5 kg"></td>
-                <td><input type="text" class="cell-input" [(ngModel)]="item.price" placeholder="Rs. 180"></td>
+                <td><input type="number" class="cell-input" min="0.01" step="0.01" inputmode="decimal" [(ngModel)]="item.price" placeholder="180"></td>
                 <td><input type="text" class="cell-input" [(ngModel)]="item.minOrder" placeholder="5 kg"></td>
                 <td>
-                  <button type="button" class="delete-row-btn" (click)="removeVariantRow(i)" [disabled]="variantsRows.length === 1">
+                  <button type="button" class="delete-row-btn" aria-label="Remove variant" (click)="removeVariantRow(i)" [disabled]="variantsRows.length === 1">
                     <i class="bi bi-trash3"></i>
                   </button>
                 </td>
@@ -100,13 +90,12 @@
         <p class="section-subtitle">Upload your cover thumbnail image asset.</p>
         <div class="card-body">
           <div class="media-dropzone">
-            <div class="preview-thumbnail-holder" *ngIf="product.image || product.images">
-              <img [src]="product.image || product.images" alt="Cover Preview" class="dropped-img-preview">
+            <div class="preview-thumbnail-holder" *ngIf="product.images">
+              <img [src]="product.images" alt="Cover Preview" class="dropped-img-preview">
             </div>
 
-            <i class="bi bi-upload drag-cloud-icon" *ngIf="!product.image && !product.images"></i>
-            <p class="drop-text" *ngIf="!product.image && !product.images">Select product configuration images here</p>
-            <span class="or-separator" *ngIf="!product.image && !product.images">or</span>
+            <i class="bi bi-upload drag-cloud-icon" *ngIf="!product.images"></i>
+            <p class="drop-text" *ngIf="!product.images">Select a product image</p>
             
             <button type="button" class="files-selector-btn" (click)="imageInput.click()">
               Browse Files
@@ -119,7 +108,7 @@
               accept="image/*" 
               (change)="handleProductImageUpload($event)"
             >
-            <span class="formats-hint">PNG, JPG, WEBP • Max 5MB each</span>
+            <span class="formats-hint">PNG, JPG, WEBP • Max 5MB</span>
           </div>
         </div>
       </div>
@@ -128,10 +117,10 @@
         <div class="toggle-card-header">
           <div class="header-text">
             <h4>Product Status</h4>
-            <p class="section-subtitle">Active (visible to all buyers)</p>
+            <p class="section-subtitle">{{ product.ispublished ? 'Active (visible to all buyers)' : 'Inactive (hidden from buyers)' }}</p>
           </div>
           <label class="switch">
-            <input type="checkbox" [(ngModel)]="product.ispublished">
+            <input type="checkbox" aria-label="Product visible to buyers" [(ngModel)]="product.ispublished">
             <span class="slider"></span>
           </label>
         </div>
@@ -157,7 +146,7 @@
               <span *ngIf="!availablePresetBadges.includes(tag)" 
                     class="meta-tag-btn tag-default badge-active">
                 {{ tag }}
-                <i class="bi bi-x-circle-fill delete-tag-trigger" (click)="removeCustomTag(idx)"></i>
+                <i class="bi bi-x-circle-fill delete-tag-trigger" role="button" aria-label="Remove tag" (click)="removeCustomTag(idx)"></i>
               </span>
             </ng-container>
 
@@ -178,9 +167,9 @@
   <div class="bottom-sticky-bar">
     <span class="required-notice">* Required fields must be filled before saving</span>
     <div class="action-buttons-wrapper">
-      <button class="btn-discard" routerLink="/products">Discard</button>
-      <button class="btn-draft" type="button" (click)="saveFullProduct(true)">Save as Draft</button>
-      <button class="btn-publish-submit" (click)="saveFullProduct(false)">Save & Publish</button>
+      <button class="btn-discard" type="button" routerLink="/products" [disabled]="isSaving">Discard</button>
+      <button class="btn-draft" type="button" [disabled]="isSaving" (click)="saveFullProduct(true)">Save as Draft</button>
+      <button class="btn-publish-submit" type="button" [disabled]="isSaving" (click)="saveFullProduct(false)">{{ isSaving ? 'Saving…' : (product.ispublished ? 'Save & Publish' : 'Save') }}</button>
     </div>
   </div>
 

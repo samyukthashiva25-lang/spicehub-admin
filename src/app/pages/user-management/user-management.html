@@ -20,8 +20,8 @@
         </div>
 
         <div class="tabs-nav">
-            <button [class.active]="activeTab === 'list'" (click)="activeTab = 'list'">User List</button>
-            <button [class.active]="activeTab === 'approvals'" (click)="activeTab = 'approvals'">Approvals</button>
+            <button [class.active]="activeTab === 'list'" (click)="setActiveTab('list')">User List</button>
+            <button [class.active]="activeTab === 'approvals'" (click)="setActiveTab('approvals')">Approvals @if (masterApprovalsList.length) { ({{ masterApprovalsList.length }}) }</button>
         </div>
 
         @if (activeTab === 'list') {
@@ -45,23 +45,28 @@
                                     <td class="font-bold">{{ user.shopname }}</td>
                                     <td>{{ user.ownername }}</td>
                                     <td>{{ user.phonenumber }}</td>
-                                    <td><code>{{ user.gstnumber }}</code></td>
-                                    <td>{{ user.creditlimit | number }}</td>
+                                    <td><code>{{ user.gstnumber || 'N/A' }}</code></td>
+                                    <td>{{ (user.creditlimit || 0) | number }}</td>
                                     <td>
-                                        <div class="status-toggle-wrapper">
-                                            <span class="toggle-label" [class.active-label]="user.status === 'INACTIVE'">Inactive</span>
-                                            <label class="switch">
-                                                <input type="checkbox"
-                                                    [checked]="user.status === 'APPROVED' || user.status === 'ACTIVE'"
-                                                    (change)="toggleUserStatus(user)">
-                                                <span class="slider"></span>
-                                            </label>
-                                            <span class="toggle-label"
-                                                [class.active-label]="user.status === 'APPROVED' || user.status === 'ACTIVE'">Active</span>
-                                        </div>
+                                        @if (user.status === 'REJECTED') {
+                                            <span class="toggle-label active-label">Rejected</span>
+                                        } @else {
+                                            <div class="status-toggle-wrapper">
+                                                <span class="toggle-label" [class.active-label]="user.status === 'INACTIVE'">Inactive</span>
+                                                <label class="switch">
+                                                    <input type="checkbox"
+                                                        [attr.aria-label]="'Toggle active status for ' + user.shopname"
+                                                        [checked]="user.status === 'APPROVED'"
+                                                        (change)="toggleUserStatus(user, $event)">
+                                                    <span class="slider"></span>
+                                                </label>
+                                                <span class="toggle-label"
+                                                    [class.active-label]="user.status === 'APPROVED'">Active</span>
+                                            </div>
+                                        }
                                     </td>
                                     <td>
-                                        <button class="action-view-btn" (click)="openViewDetailsModal(user)">
+                                        <button class="action-view-btn" title="View details" (click)="openViewDetailsModal(user)">
                                             <i class="bi bi-eye"></i>
                                         </button>
                                     </td>
@@ -69,7 +74,7 @@
                             } @empty {
                                 <tr>
                                     <td colspan="7" class="text-center empty-state">
-                                        No active user accounts found inside database collections.
+                                        No users found.
                                     </td>
                                 </tr>
                             }
@@ -140,24 +145,28 @@
                                     <td class="font-bold">{{ approval.shopname }}</td>
                                     <td>{{ approval.ownername }}</td>
                                     <td>{{ approval.phonenumber }}</td>
-                                    <td><code>{{ approval.gstnumber }}</code></td>
+                                    <td><code>{{ approval.gstnumber || 'N/A' }}</code></td>
                                     <td>
-                                        <a href="#" class="image-link" (click)="$event.preventDefault(); openImagePreviewLightbox(approval)">
-                                            {{ approval.shopname ? (approval.shopname | lowercase) + '_board.jpg' : 'shop_board_attachment.jpg' }}
-                                            <i class="bi bi-paperclip"></i>
-                                        </a>
+                                        @if (approval.image) {
+                                            <a href="#" class="image-link" (click)="$event.preventDefault(); openImagePreviewLightbox(approval)">
+                                                {{ approval.shopname ? (approval.shopname | lowercase) + '_board.jpg' : 'shop_board_attachment.jpg' }}
+                                                <i class="bi bi-paperclip"></i>
+                                            </a>
+                                        } @else {
+                                            <span class="empty-state">No image</span>
+                                        }
                                     </td>
                                     <td>
                                         <div class="approval-actions">
-                                            <button class="reject-btn" (click)="handleReject(approval)"><i class="bi bi-x"></i></button>
-                                            <button class="approve-btn" (click)="handleApprove(approval)"><i class="bi bi-check"></i></button>
+                                            <button class="reject-btn" title="Reject" (click)="handleReject(approval)"><i class="bi bi-x"></i></button>
+                                            <button class="approve-btn" title="Approve" (click)="handleApprove(approval)"><i class="bi bi-check"></i></button>
                                         </div>
                                     </td>
                                 </tr>
                             } @empty {
                                 <tr>
                                     <td colspan="6" class="text-center empty-state">
-                                        No pending sign-off requests left in the approval pipeline queue.
+                                        No pending registrations.
                                     </td>
                                 </tr>
                             }
@@ -211,14 +220,14 @@
                         <div class="lightbox-window-card" (click)="$event.stopPropagation()">
                             <div class="lightbox-top-bar">
                                 <span class="file-name-heading">
-                                    {{ lightboxTargetUser?.shopname ? (lightboxTargetUser.shopname | lowercase) + '_board.jpg' : 'img0398.jpg' }}
+                                    {{ lightboxTargetUser?.shopname ? (lightboxTargetUser!.shopname | lowercase) + '_board.jpg' : 'shop_board_attachment.jpg' }}
                                 </span>
                                 <button type="button" class="lightbox-exit-btn" (click)="closeImagePreviewLightbox()">
                                     <i class="bi bi-x-lg"></i>
                                 </button>
                             </div>
                             <div class="lightbox-viewing-stage">
-                                <img [src]="lightboxTargetUser?.image" alt="Shop Board Document Attachment Preview Row">
+                                <img [src]="lightboxTargetUser?.image" alt="Shop board photo">
                             </div>
                         </div>
                     </div>
@@ -244,6 +253,7 @@
                             <button type="button" class="filter-pill" [class.active]="filterState.status === 'ALL'" (click)="filterState.status = 'ALL'">All</button>
                             <button type="button" class="filter-pill" [class.active]="filterState.status === 'APPROVED'" (click)="filterState.status = 'APPROVED'">Active / Approved</button>
                             <button type="button" class="filter-pill" [class.active]="filterState.status === 'INACTIVE'" (click)="filterState.status = 'INACTIVE'">Inactive</button>
+                            <button type="button" class="filter-pill" [class.active]="filterState.status === 'REJECTED'" (click)="filterState.status = 'REJECTED'">Rejected</button>
                             <button type="button" class="filter-pill" [class.active]="filterState.status === 'PENDING'" (click)="filterState.status = 'PENDING'">Pending Approvals</button>
                         </div>
                     </div>
@@ -276,7 +286,7 @@
                     <h3>Add New User</h3>
                     <button type="button" class="close-btn" (click)="closeUserModal()"><i class="bi bi-x-lg"></i></button>
                 </div>
-                <form (ngSubmit)="submitUserForm()">
+                <form (ngSubmit)="submitUserForm()" novalidate>
                     <div class="drawer-body">
                         <div class="input-field">
                             <input type="text" id="shopname" [(ngModel)]="newUser.shopname" name="shopname" required placeholder=" ">
@@ -287,7 +297,7 @@
                             <label for="ownername">Owner Name<span class="required">*</span></label>
                         </div>
                         <div class="input-field">
-                            <input type="tel" id="phonenumber" [(ngModel)]="newUser.phonenumber" name="phonenumber" required placeholder=" ">
+                            <input type="tel" id="phonenumber" [(ngModel)]="newUser.phonenumber" name="phonenumber" required maxlength="10" inputmode="numeric" placeholder=" ">
                             <label for="phonenumber">Mobile Number<span class="required">*</span></label>
                         </div>
                         <div class="input-field">
@@ -295,8 +305,16 @@
                             <label for="emailid">Email ID</label>
                         </div>
                         <div class="input-field">
-                            <input type="text" id="gstnumber" [(ngModel)]="newUser.gstnumber" name="gstnumber" required placeholder=" ">
-                            <label for="gstnumber">GST Number<span class="required">*</span></label>
+                            <input type="text" id="gstnumber" [(ngModel)]="newUser.gstnumber" name="gstnumber" maxlength="15" placeholder=" ">
+                            <label for="gstnumber">GST Number</label>
+                        </div>
+                        <div class="input-field">
+                            <input type="password" id="password" [(ngModel)]="newUser.password" name="password" required minlength="8" autocomplete="new-password" placeholder=" ">
+                            <label for="password">Password (min 8 characters)<span class="required">*</span></label>
+                        </div>
+                        <div class="input-field">
+                            <input type="password" id="confirmPassword" [(ngModel)]="newUser.confirmPassword" name="confirmPassword" required autocomplete="new-password" placeholder=" ">
+                            <label for="confirmPassword">Confirm Password<span class="required">*</span></label>
                         </div>
                         <div class="slider-control-group">
                             <div class="slider-label-row">
@@ -320,7 +338,7 @@
                                 }
                                 @if (!newUser.image) {
                                     <i class="bi bi-image upload-icon"></i>
-                                    <p>Drag & drop to upload or</p>
+                                    <p>Upload a photo of the shop board</p>
                                 }
                                 <label class="browse-btn-label">
                                     {{ newUser.image ? 'Change Photo' : 'Browse' }}
@@ -331,7 +349,7 @@
                     </div>
                     <div class="drawer-footer">
                         <button type="button" class="cancel-action-btn" (click)="closeUserModal()">Cancel</button>
-                        <button type="submit" class="submit-action-btn">Add User</button>
+                        <button type="submit" class="submit-action-btn" [disabled]="isUserSubmitting">{{ isUserSubmitting ? 'Adding…' : 'Add User' }}</button>
                     </div>
                 </form>
             </div>
@@ -340,12 +358,12 @@
 
     <!-- APPROVAL OVERLAY MODAL -->
     @if (isCreditLimitModalOpen) {
-        <div class="limit-modal-overlay" (click)="closeCreditLimitModal()">
+        <div class="limit-modal-overlay" (click)="isCreditLimitSubmitting || closeCreditLimitModal()">
             <div class="limit-modal-content" (click)="$event.stopPropagation()">
                 
                 <div class="limit-modal-header">
                     <h3>Set Credit Limit</h3>
-                    <button class="btn-close-x" (click)="closeCreditLimitModal()">&times;</button>
+                    <button class="btn-close-x" aria-label="Close" [disabled]="isCreditLimitSubmitting" (click)="closeCreditLimitModal()">&times;</button>
                 </div>
 
                 <div class="vendor-summary-banner" *ngIf="creditLimitTargetUser">
@@ -421,7 +439,7 @@
                         <h3>Buyer Information</h3>
                         <div class="info-stack">
                             <div class="info-row">
-                                <label>Buyer Name</label>
+                                <label>Shop Name</label>
                                 <span>{{ selectedUser?.shopname || 'N/A' }}</span>
                             </div>
                             <div class="info-row">
@@ -433,140 +451,119 @@
                                 <span>{{ selectedUser?.phonenumber || 'N/A' }}</span>
                             </div>
                             <div class="info-row">
-                                <label>Location</label>
-                                <span>Anna Nagar, Chennai - 600040</span>
+                                <label>Email</label>
+                                <span>{{ selectedUser?.emailid || 'N/A' }}</span>
+                            </div>
+                            <div class="info-row">
+                                <label>GST Number</label>
+                                <span>{{ selectedUser?.gstnumber || 'N/A' }}</span>
+                            </div>
+                            <div class="info-row">
+                                <label>Status</label>
+                                <span>{{ (selectedUser?.status || 'N/A') | titlecase }}</span>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Interactive Credits Limit Slider Widget Control -->
+                    <!-- Credit limit editor -->
                     <div class="panel-card">
-                        <h3>Credits Usage <span class="max-annotation">(Max 10,00,000)</span></h3>
-                        
+                        <h3>Credit Limit <span class="max-annotation">(Max 10,00,000)</span></h3>
+
                         <div class="range-slider-block">
-                            <input type="range" min="0" max="1000000" step="10000" 
-                                   [(ngModel)]="selectedUser.creditlimit" class="orange-slider-track">
+                            <input type="range" min="0" max="1000000" step="10000"
+                                   aria-label="Credit limit"
+                                   [(ngModel)]="editCreditLimit" class="orange-slider-track">
                             <div class="slider-labels">
-                                <span class="current-label-val">{{ selectedUser?.creditlimit | number }}</span>
+                                <span class="current-label-val">{{ editCreditLimit | number }}</span>
                                 <span class="max-label-val">10,00,000</span>
                             </div>
                         </div>
 
                         <div class="credit-fields-row">
                             <div class="field-item">
-                                <label>Used Credits</label>
-                                <div class="input-with-icon">
-                                    <input type="text" [value]="selectedUser?.creditlimit | number" readonly>
-                                    <i class="bi bi-pencil inline-edit"></i>
-                                </div>
+                                <label>Current Limit</label>
+                                <input type="text" [value]="(selectedUser?.creditlimit || 0) | number" disabled class="disabled-bg-input">
                             </div>
                             <div class="field-item">
-                                <label>Total Credits</label>
-                                <input type="text" value="10,00,000" disabled class="disabled-bg-input">
+                                <label>New Limit</label>
+                                <input type="text" [value]="editCreditLimit | number" disabled class="disabled-bg-input">
                             </div>
                         </div>
 
                         <div class="panel-actions-row">
-                            <button type="button" class="btn-panel-cancel" (click)="closeViewDetailsModal()">Cancel</button>
-                            <button type="button" class="btn-panel-save" (click)="closeViewDetailsModal()">Save changes</button>
+                            <button type="button" class="btn-panel-cancel" (click)="deleteSelectedUser()">Delete user</button>
+                            <button type="button" class="btn-panel-save" [disabled]="isDetailsSaving" (click)="saveCreditLimit()">
+                                {{ isDetailsSaving ? 'Saving…' : 'Save changes' }}
+                            </button>
                         </div>
-                    </div>
-
-                    <!-- Internal Admin Notes Text Field Area -->
-                    <div class="panel-card">
-                        <h3>Admin Notes</h3>
-                        <p class="desc-caption">Internal note visible only to admin</p>
-                        <textarea class="admin-textarea" placeholder="Add a note about this order (not shared with buyer)..."></textarea>
                     </div>
 
                 </div>
 
-                <!-- RIGHT COLUMN: Accordion Style Order Stream Matrix Summary Lists -->
+                <!-- RIGHT COLUMN: this buyer's orders -->
                 <div class="right-orders-column">
                     <div class="panel-card no-padding-card">
-                        
+
                         <div class="panel-title-wrapper">
-                            <h3>Other Orders from {{ selectedUser?.shopname || 'Buyer' }}</h3>
+                            <h3>Orders from {{ selectedUser?.shopname || 'Buyer' }}</h3>
                         </div>
 
                         <div class="orders-accordion-container">
-                            
-                            <!-- Accordion Card Block Element (Expanded State) -->
-                            <div class="accordion-item-card" [class.is-expanded]="isOrdersAccordionOpen">
-                                <div class="accordion-bar-header" (click)="isOrdersAccordionOpen = !isOrdersAccordionOpen">
-                                    <i class="bi" [ngClass]="isOrdersAccordionOpen ? 'bi-chevron-up' : 'bi-chevron-down'"></i>
-                                    <span class="order-id-label">#SH-2025-0821</span>
-                                    <span class="order-timestamp">24 Apr 2025</span>
-                                    <span class="order-total-amount">₹23,400</span>
-                                    <span class="badge-pill confirmed">Confirmed</span>
-                                    <span class="action-link-arrow">View &rarr;</span>
-                                </div>
-
-                                <!-- Nest Dropdown Matrix Details List -->
-                                @if (isOrdersAccordionOpen) {
-                                    <div class="accordion-dropdown-payload">
-                                        <div class="payload-header">
-                                            <h4>Ordered Items</h4>
-                                            <span class="counter-badge">3 items</span>
-                                        </div>
-                                        
-                                        <table class="nested-items-grid">
-                                            <thead>
-                                                <tr>
-                                                    <th>Product</th>
-                                                    <th>Variant</th>
-                                                    <th>Qty</th>
-                                                    <th>Unit Price</th>
-                                                    <th>Total</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                <tr>
-                                                    <td class="product-title-cell"><span class="avatar-dot"></span> Elachi</td>
-                                                    <td class="muted-td">Loose (25 kg)</td>
-                                                    <td>25 kg</td>
-                                                    <td class="muted-td">₹180/kg</td>
-                                                    <td class="orange-bold-total">₹4,500</td>
-                                                </tr>
-                                                <tr>
-                                                    <td class="product-title-cell"><span class="avatar-dot"></span> Black Pepper</td>
-                                                    <td class="muted-td">Packing 1 kg</td>
-                                                    <td>10 kg</td>
-                                                    <td class="muted-td">₹650/kg</td>
-                                                    <td class="orange-bold-total">₹6,500</td>
-                                                </tr>
-                                                <tr>
-                                                    <td class="product-title-cell"><span class="avatar-dot"></span> Cashew</td>
-                                                    <td class="muted-td">Bag (5kg) - 15 kg</td>
-                                                    <td>15 kg</td>
-                                                    <td class="muted-td">₹220/kg</td>
-                                                    <td class="orange-bold-total">₹3,300</td>
-                                                </tr>
-                                            </tbody>
-                                        </table>
+                            @if (isUserOrdersLoading) {
+                                <p class="desc-caption" style="padding: 16px;">Loading orders…</p>
+                            }
+                            @for (order of selectedUserOrders; track order.orderId) {
+                                <div class="accordion-item-card" [class.is-expanded]="expandedOrderId === order.orderId">
+                                    <div class="accordion-bar-header" (click)="toggleOrderExpanded(order.orderId)">
+                                        <i class="bi" [ngClass]="expandedOrderId === order.orderId ? 'bi-chevron-up' : 'bi-chevron-down'"></i>
+                                        <span class="order-id-label">#{{ order.orderId }}</span>
+                                        <span class="order-timestamp">{{ order.date ? (order.date | date:'dd MMM yyyy') : '-' }}</span>
+                                        <span class="order-total-amount">₹{{ (order.totalAmount || 0) | number:'1.0-2' }}</span>
+                                        <span class="badge-pill"
+                                              [class.confirmed]="order.status === 'CONFIRMED' || order.status === 'DELIVERED'"
+                                              [class.cancelled]="order.status === 'CANCELLED'"
+                                              [class.pending]="order.status === 'PLACED' || order.status === 'PENDING'">
+                                            {{ (order.status === 'PENDING' ? 'PLACED' : order.status) | titlecase }}
+                                        </span>
                                     </div>
+
+                                    @if (expandedOrderId === order.orderId) {
+                                        <div class="accordion-dropdown-payload">
+                                            <div class="payload-header">
+                                                <h4>Ordered Items</h4>
+                                                <span class="counter-badge">{{ order.items.length }} {{ order.items.length === 1 ? 'item' : 'items' }}</span>
+                                            </div>
+
+                                            <table class="nested-items-grid">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Product</th>
+                                                        <th>Variant</th>
+                                                        <th>Qty</th>
+                                                        <th>Unit Price</th>
+                                                        <th>Total</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @for (item of order.items; track $index) {
+                                                        <tr>
+                                                            <td class="product-title-cell"><span class="avatar-dot"></span> {{ item.productname || 'Product' }}</td>
+                                                            <td class="muted-td">{{ item.selectedweight || '-' }}</td>
+                                                            <td>{{ item.quantity || 0 }}</td>
+                                                            <td class="muted-td">₹{{ (item.priceperunit || 0) | number:'1.0-2' }}</td>
+                                                            <td class="orange-bold-total">₹{{ itemLineTotal(item) | number:'1.0-2' }}</td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }
+                                </div>
+                            } @empty {
+                                @if (!isUserOrdersLoading) {
+                                    <p class="desc-caption" style="padding: 16px;">No orders from this buyer yet.</p>
                                 }
-                            </div>
-
-                            <!-- Accordion Card Block Element (Collapsed Fallback States) -->
-                            <div class="accordion-bar-header dummy-row-item" (click)="isOrdersAccordionOpen = !isOrdersAccordionOpen">
-                                <i class="bi bi-chevron-down"></i>
-                                <span class="order-id-label">#SH-2025-0798</span>
-                                <span class="order-timestamp">08 Apr 2025</span>
-                                <span class="order-total-amount">₹18,650</span>
-                                <span class="badge-pill cancelled">Cancelled</span>
-                                <span class="action-link-arrow">View &rarr;</span>
-                            </div>
-
-                            <div class="accordion-bar-header dummy-row-item" (click)="isOrdersAccordionOpen = !isOrdersAccordionOpen">
-                                <i class="bi bi-chevron-down"></i>
-                                <span class="order-id-label">#SH-2025-0772</span>
-                                <span class="order-timestamp">25 Mar 2025</span>
-                                <span class="order-total-amount">₹31,500</span>
-                                <span class="badge-pill pending">Pending</span>
-                                <span class="action-link-arrow">View &rarr;</span>
-                            </div>
-
+                            }
                         </div>
                     </div>
                 </div>

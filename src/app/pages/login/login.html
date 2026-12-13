@@ -1,0 +1,53 @@
+<div class="login-page">
+  <div class="login-card">
+    <div class="brand">
+      <span class="brand-icon">🌶️</span>
+      <div class="brand-text">
+        <h1>SpiceHub</h1>
+        <small>Admin</small>
+      </div>
+    </div>
+
+    <h2>Sign in</h2>
+    <p class="subtitle">Use your administrator mobile number and password.</p>
+
+    <form (ngSubmit)="submit()" novalidate>
+      <div class="form-field">
+        <label for="login-phone">Mobile Number</label>
+        <div class="input-wrap">
+          <i class="bi bi-phone"></i>
+          <input id="login-phone" name="phonenumber" type="tel" inputmode="numeric" autocomplete="username"
+                 maxlength="10" placeholder="10-digit mobile number" [(ngModel)]="phonenumber" required
+                 [disabled]="submitting">
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="login-password">Password</label>
+        <div class="input-wrap">
+          <i class="bi bi-lock"></i>
+          <input id="login-password" name="password" [type]="showPassword ? 'text' : 'password'"
+                 autocomplete="current-password" placeholder="Password" [(ngModel)]="password" required
+                 [disabled]="submitting">
+          <button type="button" class="toggle-visibility" (click)="togglePasswordVisibility()"
+                  [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'">
+            <i class="bi" [class.bi-eye]="!showPassword" [class.bi-eye-slash]="showPassword"></i>
+          </button>
+        </div>
+      </div>
+
+      @if (errorMessage) {
+        <div class="error-banner" role="alert">
+          <i class="bi bi-exclamation-triangle-fill"></i>
+          <span>{{ errorMessage }}</span>
+        </div>
+      }
+
+      <button type="submit" class="submit-btn" [disabled]="submitting">
+        {{ submitting ? 'Signing in…' : 'Sign in' }}
+      </button>
+    </form>
+
+    <p class="footnote">Access is restricted to SpiceHub administrators.</p>
+  </div>
+</div>

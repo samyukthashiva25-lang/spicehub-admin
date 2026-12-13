@@ -1,10 +1,41 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { ProductService } from '../../services/product';
 import { Product } from '../../models/product.model';
-import { NotificationService } from '../../services/notification.service'; // ✅ Injected for dynamic snackbars
+import { NotificationService } from '../../services/notification.service';
+import { apiErrorMessage } from '../../utils/http-error';
+
+/** One row of the `variant` JSON array stored on a product. */
+export interface VariantRow {
+  type: string;
+  weight: string;
+  price: number | string;
+  minOrder: string;
+}
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Validates variant rows the same way the backend does (non-empty weight, price a positive number).
+ * Returns an error message, or null when valid.
+ */
+export function validateVariantRows(rows: VariantRow[]): string | null {
+  if (!rows.length) return 'Add at least one variant.';
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const label = `Variant ${i + 1}`;
+    if (!String(row.weight ?? '').trim()) return `${label}: weight is required.`;
+    const priceText = String(row.price ?? '').replace(/^\s*(rs\.?|₹)\s*/i, '').replace(/,/g, '').trim();
+    const price = Number(priceText);
+    if (!priceText || !Number.isFinite(price) || price <= 0) {
+      return `${label}: price must be a number greater than 0.`;
+    }
+  }
+  return null;
+}
 
 @Component({
   selector: 'app-add-product',
@@ -14,30 +45,30 @@ import { NotificationService } from '../../services/notification.service'; // �
   styleUrls: ['./add-product.scss']
 })
 export class AddProduct implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
+
   isEditing: boolean = false;
+  isSaving: boolean = false;
   productIdFromRoute: string | null = null;
 
-  // Live structural data representation state mapping model properties
-  product: any = {
+  product: Product = {
     productid: '',
     productname: '',
     category: '',
-    variant: '', // Serves as the variant storage pipeline field mapping row configuration states
+    variant: '',
     description: '',
     ispublished: true,
     status: 'ACTIVE',
-    tags: '',    // Comma-separated string structure mapping your customized badges design layout field
-    image: '',
+    tags: '',
     images: ''
   };
 
-  // Interactive Local Variables for Tags & Badges Feature Engine
   selectedProductTags: string[] = [];
   tagInputString: string = '';
   availablePresetBadges: string[] = ['Best Seller', 'Organic', 'Premium', 'New Arrival', 'Hot Pick'];
 
-  variantsRows = [
-    { type: 'Loose', weight: '1 kg', price: '180', minOrder: '5 kg' }
+  variantsRows: VariantRow[] = [
+    { type: 'Loose', weight: '1 kg', price: '', minOrder: '5 kg' }
   ];
 
   constructor(
@@ -45,12 +76,12 @@ export class AddProduct implements OnInit {
     private router: Router,
     private route: ActivatedRoute,
     private cdr: ChangeDetectorRef,
-    private notify: NotificationService // ✅ Injected Global Toast Notification Service
+    private notify: NotificationService
   ) {}
 
   ngOnInit(): void {
     this.productIdFromRoute = this.route.snapshot.paramMap.get('id');
-    
+
     if (this.productIdFromRoute) {
       this.isEditing = true;
       this.loadProductForEditing(this.productIdFromRoute);
@@ -59,83 +90,86 @@ export class AddProduct implements OnInit {
     }
   }
 
+  /** Next id = highest existing SPH-<n> + 1 (counting products would reuse ids after deletes). */
   generateSequentialProductId(): void {
-    this.productService.getAllProducts().subscribe({
+    this.productService.getAllProducts().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (products: Product[]) => {
-        const baseNumber = 100;
-        const nextSequenceNumber = baseNumber + products.length + 1;
-        this.product.productid = `SPH-${nextSequenceNumber}`;
-        this.cdr.markForCheck(); 
+        const maxExisting = (products ?? []).reduce((max, p) => {
+          const match = /^SPH-(\d+)$/i.exec(p.productid ?? '');
+          return match ? Math.max(max, Number(match[1])) : max;
+        }, 100);
+        this.product.productid = `SPH-${maxExisting + 1}`;
+        this.cdr.markForCheck();
       },
-      error: (err: unknown) => {
-        this.product.productid = 'SPH-' + Date.now().toString().slice(-4);
-        this.notify.warning('Sequence generation error; defaulted catalog reference key to timestamp code.'); // ✅ Replaced console.error with Warning Snackbar
+      error: () => {
+        this.product.productid = 'SPH-' + Date.now().toString().slice(-6);
         this.cdr.markForCheck();
       }
     });
   }
 
   loadProductForEditing(id: string): void {
-    this.productService.getAllProducts().subscribe({
+    this.productService.getAllProducts().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (products: Product[]) => {
-        const foundProduct = products.find(p => p.id === id || p.productid === id);
-        
-        if (foundProduct) {
-          this.product = {
-            ...foundProduct,
-            ispublished: foundProduct.status === 'ACTIVE'
-          };
+        const foundProduct = (products ?? []).find(p => p.id === id || p.productid === id);
 
-          // Corrected Mapping Array Hook for Product Variant Parameters Matrix
-          if (foundProduct.variant) {
-            try {
-              // Extract matrix strings safely out of variant data container slots
-              this.variantsRows = JSON.parse(foundProduct.variant);
-            } catch (e) {
-              this.notify.warning('Handling variants raw structure string formatting injection fallback.'); // ✅ Replaced console.warn with Warning Snackbar
-            }
-          }
-
-          // Hydrate Tags & Badges string safely back into an isolated layout array for UI processing
-          if (foundProduct.tags) {
-            this.selectedProductTags = foundProduct.tags
-              .split(',')
-              .map(t => t.trim())
-              .filter(t => t.length > 0);
-          } else {
-            this.selectedProductTags = [];
-          }
-
-          this.cdr.markForCheck();
-        } else {
-          this.notify.error(`Target product missing or metadata profile could not be found: ${id}`); // ✅ Replaced console.error with Error Snackbar
+        if (!foundProduct) {
+          this.notify.error(`Product not found: ${id}`);
           this.router.navigate(['/products']);
+          return;
         }
+
+        this.product = {
+          ...foundProduct,
+          ispublished: foundProduct.ispublished ?? foundProduct.status === 'ACTIVE'
+        };
+
+        if (foundProduct.variant) {
+          try {
+            const parsed = JSON.parse(foundProduct.variant);
+            const rows = (Array.isArray(parsed) ? parsed : [parsed]).filter((r) => r && typeof r === 'object');
+            if (rows.length) {
+              this.variantsRows = rows.map((r) => ({
+                type: String(r.type ?? ''),
+                weight: String(r.weight ?? ''),
+                price: r.price ?? '',
+                minOrder: String(r.minOrder ?? '')
+              }));
+            }
+          } catch {
+            this.notify.warning('This product has invalid variant data; please re-enter its variants.');
+          }
+        }
+
+        this.selectedProductTags = (foundProduct.tags ?? '')
+          .split(',')
+          .map(t => t.trim())
+          .filter(t => t.length > 0);
+
+        this.cdr.markForCheck();
       },
-      error: (err: unknown) => this.notify.error('Database catalog resolution failure on server.') // ✅ Replaced console.error with Error Snackbar
+      error: (err: unknown) => this.notify.error(apiErrorMessage(err, 'Failed to load the product.'))
     });
   }
 
-  // Interactive UI Selection Methods for Tags & Badges Panel Component
   togglePresetBadge(badge: string): void {
     const index = this.selectedProductTags.indexOf(badge);
     if (index > -1) {
-      this.selectedProductTags.splice(index, 1); // Deselect badge element if it already exists
+      this.selectedProductTags.splice(index, 1);
     } else {
-      this.selectedProductTags.push(badge);      // Inject item into active collection array row
+      this.selectedProductTags.push(badge);
     }
     this.syncTagsToProductModel();
   }
 
   addCustomTag(event: Event): void {
     event.preventDefault();
-    const tagText = this.tagInputString.trim();
-    
+    const tagText = this.tagInputString.trim().replace(/,/g, ' ');
+
     if (tagText && !this.selectedProductTags.includes(tagText)) {
       this.selectedProductTags.push(tagText);
-      this.notify.success(`Custom badge label "${tagText}" appended.`); // ✅ Success Snackbar
     }
-    this.tagInputString = ''; // Reset textual input placeholder string field instantly
+    this.tagInputString = '';
     this.syncTagsToProductModel();
   }
 
@@ -145,7 +179,6 @@ export class AddProduct implements OnInit {
   }
 
   private syncTagsToProductModel(): void {
-    // Flatten array parameters out into a clean, comma-separated string required by your database model interface
     this.product.tags = this.selectedProductTags.join(', ');
     this.cdr.markForCheck();
   }
@@ -160,51 +193,56 @@ export class AddProduct implements OnInit {
     return 'tag-default';
   }
 
-  handleProductImageUpload(event: any): void {
-    const file = event.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      
-      reader.onload = (e: any) => {
-        const img = new Image();
-        img.src = e.target.result;
-        
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          const ctx = canvas.getContext('2d');
-          
-          let width = img.width;
-          let height = img.height;
-          const max_size = 800; 
-          
-          if (width > height) {
-            if (width > max_size) {
-              height *= max_size / width;
-              width = max_size;
-            }
-          } else {
-            if (height > max_size) {
-              width *= max_size / height;
-              height = max_size;
-            }
-          }
-          
-          canvas.width = width;
-          canvas.height = height;
-          
-          if (ctx) {
-            ctx.drawImage(img, 0, 0, width, height);
-            const compressedBase64 = canvas.toDataURL('image/jpeg', 0.7);
-            
-            this.product.image = compressedBase64;
-            this.product.images = compressedBase64; 
-            this.cdr.detectChanges();
-            this.notify.info('Catalog display thumbnail compressed and parsed.'); // ✅ Info Snackbar
-          }
-        };
-      };
-      reader.readAsDataURL(file);
+  handleProductImageUpload(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      this.notify.warning('Please choose an image file.');
+      input.value = '';
+      return;
     }
+    if (file.size > MAX_IMAGE_BYTES) {
+      this.notify.warning('Image is larger than 5 MB. Please choose a smaller file.');
+      input.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => this.notify.error('Could not read the selected image.');
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => this.notify.error('The selected file is not a valid image.');
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+
+        let width = img.width;
+        let height = img.height;
+        const maxSize = 800;
+
+        if (width > height) {
+          if (width > maxSize) {
+            height *= maxSize / width;
+            width = maxSize;
+          }
+        } else if (height > maxSize) {
+          width *= maxSize / height;
+          height = maxSize;
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          this.product.images = canvas.toDataURL('image/jpeg', 0.7);
+          this.cdr.markForCheck();
+        }
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
   }
 
   addNewVariantRow(): void {
@@ -214,54 +252,71 @@ export class AddProduct implements OnInit {
 
   removeVariantRow(index: number): void {
     if (this.variantsRows.length > 1) {
-      this.variantsRows.splice(index, 1);
-      this.variantsRows = [...this.variantsRows]; 
+      this.variantsRows = this.variantsRows.filter((_, i) => i !== index);
       this.cdr.markForCheck();
     }
   }
 
   saveFullProduct(isDraft: boolean = false): void {
-    if (!this.product.productname || !this.product.category) {
-      this.notify.warning('Please fill out all mandatory fields marked with an asterisk (*).'); // ✅ Replaced template alert with Warning Snackbar
+    if (this.isSaving) return;
+
+    const productname = (this.product.productname ?? '').trim();
+    if (!productname || !this.product.category) {
+      this.notify.warning('Please fill out all mandatory fields marked with an asterisk (*).');
       return;
     }
 
-    // Automatically assign status based on which button was clicked
-    if (isDraft) {
-      this.product.ispublished = false;
-      this.product.status = 'DRAFT';
-    } else {
-      this.product.ispublished = true;
-      this.product.status = 'ACTIVE';
+    const variantError = validateVariantRows(this.variantsRows);
+    if (variantError) {
+      this.notify.warning(variantError);
+      return;
     }
-    
-    // Build neat delivery model payload matching your Firestore schemas cleanly
-    const finalPayload = {
+
+    const variants = this.variantsRows.map((row) => ({
+      type: String(row.type ?? '').trim(),
+      weight: String(row.weight ?? '').trim(),
+      price: Number(String(row.price).replace(/^\s*(rs\.?|₹)\s*/i, '').replace(/,/g, '').trim()),
+      minOrder: String(row.minOrder ?? '').trim()
+    }));
+
+    // "Save as Draft" always stores a hidden draft; "Save" honours the Product Status toggle.
+    const ispublished = isDraft ? false : !!this.product.ispublished;
+    const status = isDraft ? 'DRAFT' : ispublished ? 'ACTIVE' : 'INACTIVE';
+
+    const finalPayload: Product = {
       ...this.product,
-      variant: JSON.stringify(this.variantsRows), // Encodes rows data cleanly into variant properties framework
-      tags: this.product.tags                     // Safely preserves curated badges listing collection
+      productname,
+      ispublished,
+      status,
+      variant: JSON.stringify(variants),
+      tags: this.selectedProductTags.join(', ')
     };
 
-    if (this.isEditing && this.productIdFromRoute) {
-      this.productService.updateProduct(this.productIdFromRoute, finalPayload).subscribe({
-        next: (response: any) => {
-          this.notify.success(`"${this.product.productname}" has been modified successfully.`); // ✅ Replaced console log with Success Snackbar
-          this.router.navigate(['/products']);
-        },
-        error: (err: unknown) => this.notify.error('Failed to commit item database modifications.') // ✅ Replaced console error with Error Snackbar
-      });
-    } else {
-      this.productService.addProduct(finalPayload).subscribe({
-        next: (response: any) => {
-          this.notify.success(
-            isDraft 
-              ? `"${this.product.productname}" saved to staging drafts folder.` 
-              : `"${this.product.productname}" published live to inventory indices.`
-          ); // ✅ Replaced console log with tailored Success Snackbar
-          this.router.navigate(['/products']);
-        },
-        error: (err: unknown) => this.notify.error('Failed to provision new catalog item document row.') // ✅ Replaced console error with Error Snackbar
-      });
-    }
+    const targetId = this.product.id || this.productIdFromRoute;
+    const request$ = this.isEditing && targetId
+      ? this.productService.updateProduct(targetId, finalPayload)
+      : this.productService.addProduct(finalPayload);
+
+    this.isSaving = true;
+    this.cdr.markForCheck();
+
+    request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.isSaving = false;
+        this.notify.success(
+          this.isEditing
+            ? `"${productname}" was updated.`
+            : isDraft
+              ? `"${productname}" was saved as a draft.`
+              : `"${productname}" was added to the catalogue.`
+        );
+        this.router.navigate(['/products']);
+      },
+      error: (err: unknown) => {
+        this.isSaving = false;
+        this.notify.error(apiErrorMessage(err, 'Failed to save the product.'));
+        this.cdr.markForCheck();
+      }
+    });
   }
 }

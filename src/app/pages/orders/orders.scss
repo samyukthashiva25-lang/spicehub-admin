@@ -264,6 +264,12 @@ $status-cancelled-txt: #b91c1c;
       &.confirmed { background-color: $status-confirmed-bg; color: $status-confirmed-txt; }
       &.delivered { background-color: $status-delivered-bg; color: $status-delivered-txt; }
       &.cancelled { background-color: $status-cancelled-bg; color: $status-cancelled-txt; }
+
+      // Final statuses (Delivered / Cancelled) cannot be changed: no dropdown caret.
+      &.final {
+        padding-right: 0.75rem;
+        &::after { display: none; }
+      }
     }
 
     // Completely clear out visibility over select block while preserving structural user clicks
@@ -273,6 +279,8 @@ $status-cancelled-txt: #b91c1c;
       opacity: 0;
       cursor: pointer;
       -webkit-appearance: none;
+
+      &:disabled { cursor: progress; }
     }
   }
 
@@ -542,4 +550,8 @@ $status-cancelled-txt: #b91c1c;
 @keyframes modalScaleUp {
   from { transform: scale(0.96); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
+}
+.admin-actions-bar button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }

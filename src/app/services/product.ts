@@ -16,15 +16,15 @@ export class ProductService {
     return this.http.get<Product[]>(`${this.baseUrl}/all`);
   }
 
-  addProduct(product: Partial<Product> | any): Observable<any> {
-    return this.http.post<any>(`${this.baseUrl}/add`, product);
+  addProduct(product: Product): Observable<unknown> {
+    return this.http.post(`${this.baseUrl}/add`, product);
   }
 
-  updateProduct(id: string, product: Product): Observable<any> {
-    return this.http.put<any>(`${this.baseUrl}/update/${id}`, product);
+  updateProduct(id: string, product: Product): Observable<unknown> {
+    return this.http.put(`${this.baseUrl}/update/${encodeURIComponent(id)}`, product);
   }
 
-  deleteProduct(id: string): Observable<any> {
-    return this.http.delete<any>(`${this.baseUrl}/delete/${id}`);
+  deleteProduct(id: string): Observable<unknown> {
+    return this.http.delete(`${this.baseUrl}/delete/${encodeURIComponent(id)}`);
   }
 }

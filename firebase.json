@@ -1,0 +1,8 @@
+{
+  "hosting": {
+    "site": "spiceshub-admin",
+    "public": "dist/spicehub-admin/browser",
+    "ignore": ["firebase.json", "**/.*"],
+    "rewrites": [{ "source": "**", "destination": "/index.html" }]
+  }
+}

@@ -12,7 +12,7 @@ describe('Dashboard', () => {
 
     fixture = TestBed.createComponent(Dashboard);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    await fixture.whenStable();
   });
 
   it('should create the component', () => {
@@ -20,9 +20,7 @@ describe('Dashboard', () => {
   });
 
   it('should render "Coming Soon" heading', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    const heading = compiled.querySelector('h1');
-    expect(heading).toBeTruthy();
+    const heading = (fixture.nativeElement as HTMLElement).querySelector('h1');
     expect(heading?.textContent?.trim()).toEqual('Coming Soon');
   });
 });

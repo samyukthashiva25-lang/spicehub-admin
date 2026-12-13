@@ -82,6 +82,7 @@
                           <button type="button" class="filter-pill" [class.active]="filterState.category === 'Seeds'" (click)="filterState.category = 'Seeds'">Seeds</button>
                           <button type="button" class="filter-pill" [class.active]="filterState.category === 'Dry Fruits'" (click)="filterState.category = 'Dry Fruits'">Dry Fruits</button>
                           <button type="button" class="filter-pill" [class.active]="filterState.category === 'Herbs'" (click)="filterState.category = 'Herbs'">Herbs</button>
+                          <button type="button" class="filter-pill" [class.active]="filterState.category === 'Blends'" (click)="filterState.category = 'Blends'">Blends</button>
                       </div>
                   </div>
 
@@ -92,16 +93,6 @@
                           <button type="button" class="filter-pill" [class.active]="filterState.status === 'Active'" (click)="filterState.status = 'Active'">Active</button>
                           <button type="button" class="filter-pill" [class.active]="filterState.status === 'Inactive'" (click)="filterState.status = 'Inactive'">Inactive</button>
                           <button type="button" class="filter-pill" [class.active]="filterState.status === 'Draft'" (click)="filterState.status = 'Draft'">Draft</button>
-                      </div>
-                  </div>
-
-                  <div class="filter-group">
-                      <span class="filter-group-label">Stock Level</span>
-                      <div class="filter-pill-pool">
-                          <button type="button" class="filter-pill" [class.active]="filterState.stockLevel === 'ALL'" (click)="filterState.stockLevel = 'ALL'">All</button>
-                          <button type="button" class="filter-pill" [class.active]="filterState.stockLevel === 'In Stock'" (click)="filterState.stockLevel = 'In Stock'">In Stock</button>
-                          <button type="button" class="filter-pill" [class.active]="filterState.stockLevel === 'Low Stock'" (click)="filterState.stockLevel = 'Low Stock'">Low Stock</button>
-                          <button type="button" class="filter-pill" [class.active]="filterState.stockLevel === 'Out of Stock'" (click)="filterState.stockLevel = 'Out of Stock'">Out of Stock</button>
                       </div>
                   </div>
 
@@ -145,9 +136,9 @@
                     <tr>
                         <td>
                             <div class="thumbnail-wrapper">
-                                <img [src]="product.images || 'assets/placeholder-spice.jpg'" 
-                                     (error)="$any($event.target).src = 'assets/placeholder-spice.jpg'" 
-                                     alt="Product Thumbnail">
+                                <img [src]="product.images || placeholderImage"
+                                     (error)="onImageError($event)"
+                                     [alt]="product.productname || 'Product thumbnail'">
                             </div>
                         </td>
                         
@@ -159,13 +150,13 @@
                         
                         <td>
                             <span class="badge" [class]="product.status === 'ACTIVE' || product.status === 'APPROVED' ? 'badge-active' : 'badge-inactive'">
-                                {{ product.status }}
+                                {{ product.status || '-' }}
                             </span>
                         </td>
                         
                         <td>
                             <label class="switch">
-                                <input type="checkbox" [checked]="product.ispublished" (change)="togglePublish(product)">
+                                <input type="checkbox" [attr.aria-label]="'Publish ' + product.productname" [checked]="product.ispublished" (change)="togglePublish(product, $event)">
                                 <span class="slider round"></span>
                             </label>
                         </td>
@@ -175,7 +166,7 @@
                                 <button class="edit-btn" [routerLink]="['/products/edit', product.id || product.productid]" title="Edit Product">
                                     <i class="bi bi-pencil-square"></i>
                                 </button>
-                                <button class="delete-btn" (click)="deleteProduct(product.id || product.productid)" title="Delete Product">
+                                <button class="delete-btn" (click)="deleteProduct(product)" title="Delete Product">
                                     <i class="bi bi-trash3"></i>
                                 </button>
                             </div>
@@ -185,7 +176,7 @@
                     <tr>
                         <td colspan="8" class="text-center empty-state">
                             <i class="bi bi-box-seam display-block spacing-bottom"></i>
-                            No matching spice products found in your inventory catalog data models.
+                            No matching products found.
                         </td>
                     </tr>
                 }

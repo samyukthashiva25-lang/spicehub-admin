@@ -1,10 +1,37 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ProductService } from '../../services/product';
 import { Product } from '../../models/product.model';
 import { Router, RouterLink } from '@angular/router';
-import { NotificationService } from '../../services/notification.service'; // ✅ Injected for dynamic snackbars
+import { NotificationService } from '../../services/notification.service';
+import { apiErrorMessage } from '../../utils/http-error';
+
+/** Inline placeholder so a missing/broken image never triggers a 404 or an onerror loop. */
+export const PRODUCT_PLACEHOLDER_IMAGE =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">' +
+      '<rect width="64" height="64" rx="8" fill="#fff5f0"/>' +
+      '<text x="32" y="40" font-size="24" text-anchor="middle">🌶️</text></svg>'
+  );
+
+interface VariantLike {
+  type?: string;
+  price?: number | string;
+}
+
+function parseVariants(variant: string | null | undefined): VariantLike[] {
+  if (!variant) return [];
+  try {
+    const parsed = JSON.parse(variant);
+    if (Array.isArray(parsed)) return parsed.filter((v) => v && typeof v === 'object');
+    return parsed && typeof parsed === 'object' ? [parsed] : [];
+  } catch {
+    return [];
+  }
+}
 
 @Component({
   selector: 'app-product-management',
@@ -14,6 +41,11 @@ import { NotificationService } from '../../services/notification.service'; // �
   styleUrls: ['./product-management.scss']
 })
 export class ProductManagement implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
+  readonly placeholderImage = PRODUCT_PLACEHOLDER_IMAGE;
+  /** Ids of products whose publish toggle is being saved. */
+  private pendingPublish = new Set<string>();
+
   // Clean master data source background cache to avoid repetitive backend round-trips
   masterProductsList: Product[] = [];
 
@@ -38,22 +70,20 @@ export class ProductManagement implements OnInit {
   filterState = {
     category: 'ALL',
     status: 'ALL',
-    stockLevel: 'ALL',
-    variantType: 'ALL',
-    maxPrice: 1200 
+    variantType: 'ALL'
   };
 
   // Live Analytics Properties
   totalProductsCount: number = 0;
   activeProductsCount: number = 0;
   categoriesCount: number = 0;
-  categoriesListSummary: string = 'Spices, Nuts, Dry Fruits...';
+  categoriesListSummary: string = '';
 
   constructor(
     private productService: ProductService,
     private cdr: ChangeDetectorRef,
     private router: Router,
-    private notify: NotificationService // ✅ Injected Global Toast Notification Service
+    private notify: NotificationService
   ) {}
 
   ngOnInit(): void {
@@ -89,10 +119,9 @@ export class ProductManagement implements OnInit {
   }
 
   loadProducts(): void {
-    this.productService.getAllProducts().subscribe({
+    this.productService.getAllProducts().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (products: Product[]) => {
-        // Hydrate backend list payload directly into master cache storage array layers
-        this.masterProductsList = [...products];
+        this.masterProductsList = [...(products ?? [])];
         
         // Trigger calculation using fresh backend records
         this.calculateDashboardMetrics(this.masterProductsList);
@@ -104,7 +133,7 @@ export class ProductManagement implements OnInit {
         this.applyProductFilterMapping();
       },
       error: (err: unknown) => {
-        this.notify.error('Failed to sync product lines from database cluster.'); // ✅ Replaced console.error with Error snackbar
+        this.notify.error(apiErrorMessage(err, 'Failed to load products.'));
         this.masterProductsList = [];
         this.productsList = [];
         this.paginatedProductsList = [];
@@ -131,15 +160,13 @@ export class ProductManagement implements OnInit {
     this.filterState = {
       category: 'ALL',
       status: 'ALL',
-      stockLevel: 'ALL',
-      variantType: 'ALL',
-      maxPrice: 1200
+      variantType: 'ALL'
     };
-    this.searchQuery = ''; // Clear keyword input matching reset privileges
+    this.searchQuery = '';
     this.currentPage = 1;
     this.applyProductFilterMapping();
     this.toggleFilterDrawer(false);
-    this.notify.info('Product filters have been reset.'); // ✅ Info Snackbar
+    this.notify.info('Product filters have been reset.');
   }
 
   // Triggers when admin clicks "Apply Filters" button inside drawer panel footer
@@ -147,7 +174,7 @@ export class ProductManagement implements OnInit {
     this.currentPage = 1;
     this.applyProductFilterMapping();
     this.toggleFilterDrawer(false);
-    this.notify.success('Catalog filters applied successfully.'); // ✅ Success Snackbar
+    this.notify.success('Catalog filters applied successfully.');
   }
 
   // PAGINATION WINDOW NAVIGATION HANDLERS
@@ -158,8 +185,8 @@ export class ProductManagement implements OnInit {
     }
   }
 
-  onPageSizeChange(newSize: any): void {
-    this.pageSize = Number(newSize.target.value);
+  onPageSizeChange(event: Event): void {
+    this.pageSize = Number((event.target as HTMLSelectElement).value);
     this.currentPage = 1; // Reset view back to start to prevent out-of-bounds math indices
     this.applyProductFilterMapping();
   }
@@ -210,36 +237,11 @@ export class ProductManagement implements OnInit {
         }
       }
 
-      // 4. Stock Level evaluation processing checks safely parsing variant strings
-      if (this.filterState.stockLevel !== 'ALL' || this.filterState.variantType !== 'ALL' || product.variant) {
-        try {
-          const parsedVariants = product.variant ? JSON.parse(product.variant) : [];
-          const primaryVariant = Array.isArray(parsedVariants) && parsedVariants.length > 0 ? parsedVariants[0] : null;
-
-          // A. Parse Variant Dropdown Type rules
-          if (this.filterState.variantType !== 'ALL') {
-            if (!primaryVariant || primaryVariant.type !== this.filterState.variantType) {
-              return false;
-            }
-          }
-
-          // B. Parse Stock Level quantity constraints if present inside variant parameters
-          if (this.filterState.stockLevel !== 'ALL') {
-            const stockQty = primaryVariant && primaryVariant.stock !== undefined ? Number(primaryVariant.stock) : 0;
-            
-            if (this.filterState.stockLevel === 'In Stock' && stockQty <= 10) return false;
-            if (this.filterState.stockLevel === 'Low Stock' && (stockQty <= 0 || stockQty > 10)) return false;
-            if (this.filterState.stockLevel === 'Out of Stock' && stockQty > 0) return false;
-          }
-
-          // C. Parse Price Range max sliders tracking variant price per kg bounds
-          if (primaryVariant && primaryVariant.price !== undefined) {
-            if (Number(primaryVariant.price) > this.filterState.maxPrice) {
-              return false;
-            }
-          }
-        } catch (e) {
-          this.notify.warning(`Could not parse sub-variant profiles for ${product.productname || 'item'}.`); // ✅ Replaced console.warn with Warning Snackbar
+      // 4. Variant type (of the primary variant)
+      if (this.filterState.variantType !== 'ALL') {
+        const primaryVariant = parseVariants(product.variant)[0];
+        if (!primaryVariant || primaryVariant.type !== this.filterState.variantType) {
+          return false;
         }
       }
 
@@ -250,51 +252,73 @@ export class ProductManagement implements OnInit {
     this.updatePaginationSlice();
   }
 
-  togglePublish(product: Product): void {
-    product.ispublished = !product.ispublished;
-    product.status = product.ispublished ? 'ACTIVE' : 'INACTIVE';
-    
+  togglePublish(product: Product, event: Event): void {
+    const checkbox = event.target as HTMLInputElement;
     const targetId = product.id || product.productid;
-    
-    if (targetId) {
-      this.productService.updateProduct(targetId, product).subscribe({
-        next: (response: any) => {
-          this.notify.success(`"${product.productname}" visibility status modified successfully.`); // ✅ Replaced console log with Success snackbar
-          this.loadProducts();
+    if (!targetId || this.pendingPublish.has(targetId)) {
+      checkbox.checked = product.ispublished;
+      return;
+    }
+
+    const ispublished = !product.ispublished;
+    const updated: Product = { ...product, ispublished, status: ispublished ? 'ACTIVE' : 'INACTIVE' };
+    this.pendingPublish.add(targetId);
+
+    this.productService
+      .updateProduct(targetId, updated)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.pendingPublish.delete(targetId);
+          product.ispublished = updated.ispublished;
+          product.status = updated.status;
+          this.notify.success(`"${product.productname}" is now ${ispublished ? 'published' : 'hidden'}.`);
+          this.calculateDashboardMetrics(this.masterProductsList);
+          this.applyProductFilterMapping();
         },
         error: (err: unknown) => {
-          this.notify.error('Failed to commit item visibility state adjustments.'); // ✅ Replaced console error with Error snackbar
-          product.ispublished = !product.ispublished;
-          product.status = product.ispublished ? 'ACTIVE' : 'INACTIVE';
-          this.applyProductFilterMapping();
+          this.pendingPublish.delete(targetId);
+          checkbox.checked = product.ispublished;
+          this.notify.error(apiErrorMessage(err, 'Failed to change product visibility.'));
+          this.cdr.markForCheck();
         }
       });
-    }
   }
 
-  deleteProduct(id: string | undefined): void {
+  deleteProduct(product: Product): void {
+    const id = product.id || product.productid;
     if (!id) return;
-    
-    if (confirm('Are you sure you want to permanently delete this product document?')) {
-      this.productService.deleteProduct(id).subscribe({
-        next: (response: any) => {
-          this.notify.success('Product document deleted from catalog collection.'); // ✅ Replaced console log with Success snackbar
-          this.loadProducts(); 
-        },
-        error: (err: unknown) => {
-          this.notify.error('Could not clean target item reference from collection rows.'); // ✅ Replaced console error with Error snackbar
-        }
-      });
+
+    if (confirm(`Permanently delete "${product.productname || id}"?`)) {
+      this.productService
+        .deleteProduct(id)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: () => {
+            this.notify.success('Product deleted.');
+            this.loadProducts();
+          },
+          error: (err: unknown) => {
+            this.notify.error(apiErrorMessage(err, 'Could not delete the product.'));
+          }
+        });
     }
   }
 
   getVariantLabel(variantStr: string): string {
-    try {
-      const parsed = JSON.parse(variantStr);
-      const primary = Array.isArray(parsed) ? parsed[0] : parsed;
-      return primary ? `${primary.type} - Rs.${primary.price}` : 'Configured';
-    } catch(e) {
-      return variantStr || 'Configured';
+    const variants = parseVariants(variantStr);
+    const primary = variants[0];
+    if (!primary) return '-';
+    const price = Number(primary.price);
+    const pricePart = Number.isFinite(price) && price > 0 ? ` - Rs.${price}` : '';
+    const more = variants.length > 1 ? ` (+${variants.length - 1} more)` : '';
+    return `${primary.type || 'Variant'}${pricePart}${more}`;
+  }
+
+  onImageError(event: Event): void {
+    const img = event.target as HTMLImageElement;
+    if (img.src !== this.placeholderImage) {
+      img.src = this.placeholderImage;
     }
   }
 }
