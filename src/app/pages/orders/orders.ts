@@ -57,7 +57,7 @@ export class OrdersComponent implements OnInit {
 
   metrics = {
     total: 0,
-    pending: 0,
+    placed: 0,
     confirmed: 0,
     delivered: 0,
     cancelled: 0
@@ -127,10 +127,7 @@ export class OrdersComponent implements OnInit {
 
     if (this.activeTab !== 'ALL') {
       result = result.filter((order) => {
-        if (this.activeTab === 'PENDING') {
-          return normalizeOrderStatus(order.status) === 'PLACED';
-        }
-        return order.status === this.activeTab;
+        return normalizeOrderStatus(order.status) === this.activeTab;
       });
     }
 
@@ -244,7 +241,7 @@ export class OrdersComponent implements OnInit {
 
     this.metrics = {
       total: allOrders.length,
-      pending: count('PLACED'),
+      placed: count('PLACED'),
       confirmed: count('CONFIRMED'),
       delivered: count('DELIVERED'),
       cancelled: count('CANCELLED')

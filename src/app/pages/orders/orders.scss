@@ -7,8 +7,8 @@ $border-color: #e9ecef;
 $white: #ffffff;
 
 // Status Badge Colors (Background / Text) - Synced with image_ae222c.jpg
-$status-pending-bg: #fff7ed;
-$status-pending-txt: #c2410c;
+$status-placed-bg: #fff7ed;
+$status-placed-txt: #c2410c;
 $status-confirmed-bg: #f0fdf4;
 $status-confirmed-txt: #15803d;
 $status-delivered-bg: #eff6ff;
@@ -62,7 +62,7 @@ $status-cancelled-txt: #b91c1c;
         display: block;
         
         // Custom color hooks for card text values
-        &.pending-text { color: #ea580c; }
+        &.placed-text { color: #ea580c; }
         &.confirmed-text { color: #16a34a; }
         &.delivered-text { color: #2563eb; }
         &.cancelled-text { color: #dc2626; }
@@ -260,7 +260,7 @@ $status-cancelled-txt: #b91c1c;
         pointer-events: none;
       }
 
-      &.pending { background-color: $status-pending-bg; color: $status-pending-txt; }
+      &.placed { background-color: $status-placed-bg; color: $status-placed-txt; }
       &.confirmed { background-color: $status-confirmed-bg; color: $status-confirmed-txt; }
       &.delivered { background-color: $status-delivered-bg; color: $status-delivered-txt; }
       &.cancelled { background-color: $status-cancelled-bg; color: $status-cancelled-txt; }
@@ -409,7 +409,7 @@ $status-cancelled-txt: #b91c1c;
           padding: 4px 10px;
           border-radius: 12px;
 
-          &.pending { background-color: $status-pending-bg; color: $status-pending-txt; }
+          &.placed { background-color: $status-placed-bg; color: $status-placed-txt; }
           &.confirmed { background-color: $status-confirmed-bg; color: $status-confirmed-txt; }
           &.cancelled { background-color: $status-cancelled-bg; color: $status-cancelled-txt; }
         }
@@ -444,7 +444,7 @@ $status-cancelled-txt: #b91c1c;
         color: $text-dark;
 
         .count-badge {
-          background-color: $status-pending-bg;
+          background-color: $status-placed-bg;
           color: $primary-orange;
           font-size: 11px;
           padding: 2px 8px;
@@ -455,7 +455,7 @@ $status-cancelled-txt: #b91c1c;
     }
 
     .order-total-summary-banner {
-      background-color: $status-pending-bg;
+      background-color: $status-placed-bg;
       border-radius: 6px;
       padding: 14px 16px;
       display: flex;

@@ -522,7 +522,7 @@
                                         <span class="badge-pill"
                                               [class.confirmed]="order.status === 'CONFIRMED' || order.status === 'DELIVERED'"
                                               [class.cancelled]="order.status === 'CANCELLED'"
-                                              [class.pending]="order.status === 'PLACED' || order.status === 'PENDING'">
+                                              [class.placed]="order.status === 'PLACED' || order.status === 'PENDING'">
                                             {{ (order.status === 'PENDING' ? 'PLACED' : order.status) | titlecase }}
                                         </span>
                                     </div>

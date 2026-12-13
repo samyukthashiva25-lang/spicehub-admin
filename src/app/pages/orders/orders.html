@@ -16,7 +16,7 @@
     </div>
 
     <div class="metric-card">
-      <div class="metric-value pending-text">{{ metrics.pending }}</div>
+      <div class="metric-value placed-text">{{ metrics.placed }}</div>
       <div class="metric-label">Placed</div>
       <span class="dot orange"></span>
     </div>
@@ -52,8 +52,8 @@
 
       <button
         class="tab-btn"
-        [class.active]="activeTab === 'PENDING'"
-        (click)="loadOrders('PENDING')">
+        [class.active]="activeTab === 'PLACED'"
+        (click)="loadOrders('PLACED')">
         Placed
       </button>
 
@@ -167,7 +167,7 @@
                 class="badge"
                 [class.final]="isFinal(order)"
                 [ngClass]="{
-                  'pending': order.status === 'PLACED' || order.status === 'PENDING',
+                  'placed': order.status === 'PLACED' || order.status === 'PENDING',
                   'confirmed': order.status === 'CONFIRMED',
                   'delivered': order.status === 'DELIVERED',
                   'cancelled': order.status === 'CANCELLED'
@@ -281,7 +281,7 @@
         <div class="brand-title-group">
           <h2>Order #{{ selectedOrder.orderId }}</h2>
           <span class="status-pill" [ngClass]="{
-            'pending': selectedOrder.status === 'PLACED' || selectedOrder.status === 'PENDING',
+            'placed': selectedOrder.status === 'PLACED' || selectedOrder.status === 'PENDING',
             'confirmed': selectedOrder.status === 'CONFIRMED' || selectedOrder.status === 'DELIVERED',
             'cancelled': selectedOrder.status === 'CANCELLED'
           }">

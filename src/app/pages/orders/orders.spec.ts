@@ -38,7 +38,7 @@ describe('OrdersComponent', () => {
     expect(component.orders.length).toBe(2);
     expect(component.orders[0].buyerName).toBe('Spice Mart');
     expect(component.orders.every((o) => o.date instanceof Date)).toBe(true);
-    expect(component.metrics.pending).toBe(1);
+    expect(component.metrics.placed).toBe(1);
     expect(component.nextStatuses(component.orders[0])).toEqual(['CONFIRMED', 'CANCELLED']);
     expect(component.isFinal(component.orders[1])).toBe(true);
   });
